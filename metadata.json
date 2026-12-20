@@ -1,0 +1,6 @@
+{
+  "name": "เวียงเหนือ",
+  "description": "เวียงเหนือ — เกมผจญภัย RPG จำลองชีวิตล้านนา 3 มิติเต็มรูปแบบ 7 โซน ยานพาหนะขับขี่ บ้าน 2 ชั้น อาหารเหนือ และระบบออนไลน์",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
