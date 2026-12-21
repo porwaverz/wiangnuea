@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  GraphicsQuality,
   HeldItemVisual,
   HouseClaimInfo,
   OriginId,
@@ -12,7 +13,7 @@ import {
 } from '../game/types';
 import { TRAIN_STATIONS, VEHICLES, ZONES } from '../game/worldData';
 import { computeGhostAlert, getTimePhase, selectBestInteractableTarget } from '../game/rules';
-import { buildRideableBicycleMesh } from './interiorBuildings';
+import { buildHomestayVerandaStage, buildRideableBicycleMesh } from './interiorBuildings';
 import {
   animateChubbyRig,
   animateSeatedRig,
@@ -53,6 +54,7 @@ export interface EngineCallbacks {
   onLabelsUpdate: (labels: ProjectedLabel[]) => void;
   onPlayerMoveSync: (x: number, y: number, z: number, rotY: number) => void;
   onSwimChange: (isSwimming: boolean) => void;
+  onSitChange?: (sitting: boolean) => void;
 }
 
 const _vec3 = new THREE.Vector3();
@@ -100,6 +102,11 @@ export class LannaThreeEngine {
   private engineStarted = false;
   private headlightsOn = true;
   private isSwimming = false;
+  private isSitting = false;
+  private seatPos = new THREE.Vector3();
+  private seatRotY = 0;
+  private creatorStageGroup: THREE.Group | null = null;
+  private creatorFoliage: THREE.Object3D[] = [];
   private houseClaims: Record<string, HouseClaimInfo> = {};
   private foundLostCamera = false;
   private caveHerbCollected = false;
@@ -169,6 +176,10 @@ export class LannaThreeEngine {
   private ghostSyncTimer = 0;
   private lightningTimer = 5.5;
   private lightningFlash = 0;
+  private graphicsQuality: GraphicsQuality = 'high';
+  private cullTimer = 0;
+  private cullableObjects: Array<{ obj: THREE.Object3D; x: number; z: number; baseVisible: boolean }> = [];
+  private uncleChaiActor: { rig: ChubbyRig; targetZ: number; active: boolean } | null = null;
   private callbacks: EngineCallbacks;
 
   constructor(
@@ -197,7 +208,7 @@ export class LannaThreeEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 0.86;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -222,11 +233,11 @@ export class LannaThreeEngine {
     this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
     void loadProcessedSignature();
 
-    // 3-point balanced bright sunny outdoor rig with lush green terrain bounce
-    this.hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x4d7c4f, 0.90);
+    // Rich balanced outdoor lighting (crisp natural day, dark atmospheric night lit by lamps)
+    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6240, 0.48);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.72);
+    this.sunLight = new THREE.DirectionalLight(0xfff7e6, 1.05);
     this.sunLight.position.set(28, 36, 22);
     this.sunLight.castShadow = !this.isSoftwareGl;
     this.sunLight.shadow.mapSize.set(1024, 1024);
@@ -402,18 +413,23 @@ export class LannaThreeEngine {
 
   public loadCreatorStage() {
     this.mode = 'creator';
-    if (!this.world) {
-      this.world = buildTitleCoverDiorama(this.currentOrigin, this.textures, this.isSoftwareGl);
-      this.scene.add(this.world.root);
-    }
-    this.playerRig.root.position.set(5.4, 0, 5.4);
-    this.playerRig.root.rotation.y = 0.25;
-    this.dogRig.root.position.set(6.95, 0, 5.75);
-    this.dogRig.root.rotation.y = 0.15;
-    this.creatorYaw = 0.28;
+    this.isSitting = false;
+    this.callbacks.onSitChange?.(false);
+    this.clearWorld();
+    const veranda = buildHomestayVerandaStage(this.textures);
+    this.creatorStageGroup = veranda.group;
+    this.creatorFoliage = veranda.foliage;
+    this.scene.add(this.creatorStageGroup);
+
+    // Position Hero + Loyal Pet Dog right on the warm wooden Homestay veranda morning deck
+    this.playerRig.root.position.set(0.0, 0.0, 0.45);
+    this.playerRig.root.rotation.y = 0.22;
+    this.dogRig.root.position.set(1.38, 0.0, 0.72);
+    this.dogRig.root.rotation.y = -0.18;
+    this.creatorYaw = 0.22;
     this.questArrowGroup.visible = false;
     this.questBeaconGroup.visible = false;
-    this.applyAtmosphere(17 * 60 + 15, 'clear');
+    this.applyAtmosphere(8 * 60 + 20, 'clear'); // Crisp morning check-in glow!
   }
 
   public setPlayerName(name: string) {
@@ -530,6 +546,7 @@ export class LannaThreeEngine {
 
     this.world = buildZoneWorld(zoneId, origin, placedTrophies, this.textures, this.isSoftwareGl);
     this.scene.add(this.world.root);
+    this.buildCullCache();
     this.refreshClaimHouseSignboards();
     this.setQuestCollectiblesState(this.foundLostCamera, this.caveHerbCollected);
 
@@ -540,7 +557,9 @@ export class LannaThreeEngine {
     this.lastFloorY = sy;
     this.playerRotY = Math.PI;
     this.isSwimming = false;
+    this.isSitting = false;
     this.callbacks.onSwimChange(false);
+    this.callbacks.onSitChange?.(false);
 
     this.dogPos.set(sx + 1.6, sy, sz + 1.4);
     this.playerRig.root.position.copy(this.playerPos);
@@ -557,17 +576,126 @@ export class LannaThreeEngine {
     this.camCurrentPos.set(sx, sy + 5.5, sz + 11);
 
     this.hudSyncTimer = 0.2;
+    this.cullTimer = 1.0;
     this.callbacks.onNearbyTargetChange(null);
     this.callbacks.onLabelsUpdate([]);
 
     this.applyAtmosphere(this.gameMinutes, this.weather);
   }
 
+  public setGraphicsQuality(quality: GraphicsQuality) {
+    this.graphicsQuality = quality;
+    const isLow = quality === 'low';
+    this.renderer.setPixelRatio(this.isSoftwareGl || isLow ? 1 : Math.min(window.devicePixelRatio, 2));
+    const shadowsEnabled = !this.isSoftwareGl && !isLow;
+    this.renderer.shadowMap.enabled = shadowsEnabled;
+    this.sunLight.castShadow = shadowsEnabled;
+    this.renderer.toneMappingExposure = 0.86;
+    this.cullTimer = 1.0;
+    if (this.world?.animatedProps.petals) {
+      this.world.animatedProps.petals.visible = !isLow;
+    }
+    if (this.world?.animatedProps.emberPoints) {
+      this.world.animatedProps.emberPoints.visible = !isLow;
+    }
+    if (this.world?.animatedProps.butterflies) {
+      this.world.animatedProps.butterflies.forEach((b) => {
+        b.group.visible = !isLow;
+      });
+    }
+  }
+
+  private buildCullCache() {
+    this.cullableObjects = [];
+    if (!this.world) return;
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    for (const child of this.world.root.children) {
+      if (child.userData?.noCull) continue;
+      if (child instanceof THREE.Light || child instanceof THREE.Points) continue;
+      box.setFromObject(child);
+      if (box.isEmpty()) continue;
+      box.getSize(size);
+      // Keep large terrain, sky domes, mountains, water planes, and road networks always visible
+      if (Math.max(size.x, size.z) > 22) continue;
+      box.getCenter(center);
+      this.cullableObjects.push({
+        obj: child,
+        x: center.x,
+        z: center.z,
+        baseVisible: child.visible,
+      });
+    }
+  }
+
+  /** Spawns & animates ลุงชัย / เสี่ยชัย stepping outside his house door when knocked at night. */
+  public summonUncleChaiOutside() {
+    if (!this.world || this.currentZone !== 'village') return;
+    if (!this.uncleChaiActor) {
+      const rig = buildChubbyCharacter(
+        {
+          hairStyleId: 'hair_bob_cute',
+          hairColor: '#374151',
+          topId: 'top_lanna_silk',
+          topColor: '#92400e',
+          bottomId: 'bottom_chongkraben',
+          bottomColor: '#1e293b',
+          shoesAccId: 'acc_boots_silver',
+          shoesAccColor: '#78350f',
+          skinTone: '#d9a47a',
+        },
+        'none',
+        this.textures.contactShadow,
+      );
+      const startY = this.world.groundHeightAt(36, 21.4);
+      rig.root.position.set(36, startY, 21.4);
+      this.scene.add(rig.root);
+      this.uncleChaiActor = { rig, targetZ: 24.4, active: true };
+    } else {
+      this.uncleChaiActor.rig.root.visible = true;
+      this.uncleChaiActor.rig.root.position.z = 21.4;
+      this.uncleChaiActor.active = true;
+    }
+  }
+
+  public sitOnSeat(x: number, y: number, z: number, rotY = 0) {
+    this.isSitting = true;
+    this.seatPos.set(x, y, z);
+    this.seatRotY = rotY;
+    this.playerPos.set(x, y, z);
+    this.playerRotY = rotY;
+    if (this.ridingBicycle) {
+      this.ridingBicycle = false;
+      if (this.bicycleMesh) this.bicycleMesh.visible = false;
+    }
+    this.callbacks.onSitChange?.(true);
+  }
+
+  public standUp() {
+    if (!this.isSitting) return;
+    this.isSitting = false;
+    this.callbacks.onSitChange?.(false);
+  }
+
   private clearWorld() {
+    const shared = new Set<THREE.Texture>(Object.values(this.textures));
+    this.cullableObjects = [];
+    if (this.uncleChaiActor) {
+      this.scene.remove(this.uncleChaiActor.rig.root);
+      disposeObject3D(this.uncleChaiActor.rig.root, shared);
+      this.uncleChaiActor = null;
+    }
     if (this.world) {
       this.scene.remove(this.world.root);
       this.world.dispose();
       this.world = null;
+    }
+    if (this.creatorStageGroup) {
+      this.scene.remove(this.creatorStageGroup);
+      disposeObject3D(this.creatorStageGroup, shared);
+      this.creatorStageGroup = null;
+      this.creatorFoliage = [];
     }
   }
 
@@ -700,16 +828,16 @@ export class LannaThreeEngine {
       this.scene.fog = new THREE.FogExp2(_skyCol.getHex(), cfg.fogDensity * fogMult);
     }
 
-    // BRIGHT SUNNY DAYTIME, WARM DUSK (16:30–18:30), AND CLEAR MOONLIT NIGHTS (visible!)
+    // Balanced natural day, rich golden sunset, and genuinely dark night lit vividly by lanterns/lamps
     const sunAngle = tp.sunElevation * Math.PI * 0.45;
     this.sunLight.position.set(Math.cos(sunAngle) * 32, Math.max(4, Math.sin(sunAngle) * 38), 22);
-    this.sunLight.color.setHex(tp.sunsetBlend > 0.25 ? 0xffa860 : tp.nightBlend > 0.55 ? 0x93c5fd : 0xfffbeb);
-    const baseSun = weather === 'heavy_rain' ? 1.05 : tp.sunsetBlend > 0.35 ? 1.42 : 1.76;
-    this.sunLight.intensity = THREE.MathUtils.lerp(baseSun, 0.28, tp.nightBlend);
-    this.hemiLight.color.setHex(tp.sunsetBlend > 0.3 ? 0xfed7aa : tp.nightBlend > 0.55 ? 0x475569 : 0xe0f2fe);
-    this.hemiLight.groundColor.setHex(tp.nightBlend > 0.45 ? 0x1e293b : tp.sunsetBlend > 0.25 ? 0x4b5c42 : 0x4d7c4f);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(tp.sunsetBlend > 0.35 ? 0.74 : 0.92, 0.36, tp.nightBlend);
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(tp.sunsetBlend > 0.35 ? 0.7 : 0.88, 0.34, tp.nightBlend);
+    this.sunLight.color.setHex(tp.sunsetBlend > 0.25 ? 0xfdba74 : tp.nightBlend > 0.55 ? 0x60a5fa : 0xfff7e6);
+    const baseSun = weather === 'heavy_rain' ? 0.62 : tp.sunsetBlend > 0.35 ? 0.88 : 1.05;
+    this.sunLight.intensity = THREE.MathUtils.lerp(baseSun, 0.14, tp.nightBlend);
+    this.hemiLight.color.setHex(tp.sunsetBlend > 0.3 ? 0xfdba74 : tp.nightBlend > 0.55 ? 0x1e293b : 0xdbeafe);
+    this.hemiLight.groundColor.setHex(tp.nightBlend > 0.45 ? 0x0f172a : tp.sunsetBlend > 0.25 ? 0x33412f : 0x365336);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(tp.sunsetBlend > 0.35 ? 0.36 : 0.48, 0.16, tp.nightBlend);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(tp.sunsetBlend > 0.35 ? 0.32 : 0.42, 0.14, tp.nightBlend);
 
     // Position visible 3D Sun, Moon & Twinkling Stars in the sky dome
     const hourNorm = ((gameMinutes % 1440) + 1440) % 1440 / 60;
@@ -729,14 +857,19 @@ export class LannaThreeEngine {
       -92,
     );
     const starMat = this.starPoints.material as THREE.PointsMaterial;
-    starMat.opacity = tp.nightBlend > 0.15 ? Math.min(0.95, tp.nightBlend * 1.1) : 0;
+    starMat.opacity = tp.nightBlend > 0.1 ? Math.min(1.0, tp.nightBlend * 1.25) : 0;
     this.starPoints.visible = starMat.opacity > 0.05;
 
-    // Street Lamps & House Interior PointLights glow warmly at Dusk and blaze at Night!
+    // Street Lamps & House Interior PointLights glow vividly against dark night skies (culled by distance)
     if (this.world?.animatedProps.houseLights) {
-      const lightStrength = Math.max(0.48, Math.max(tp.sunsetBlend * 1.85, tp.nightBlend * 2.85));
+      const maxLightDistSq = (this.graphicsQuality === 'low' ? 36 : 58) ** 2;
+      const lightStrength = Math.max(0.24, Math.max(tp.sunsetBlend * 1.65, tp.nightBlend * 2.85));
       for (const pl of this.world.animatedProps.houseLights) {
-        pl.intensity = lightStrength;
+        const dx = pl.position.x - this.playerPos.x;
+        const dz = pl.position.z - this.playerPos.z;
+        const nearby = dx * dx + dz * dz <= maxLightDistSq;
+        pl.visible = nearby;
+        pl.intensity = nearby ? lightStrength : 0;
       }
     }
 
@@ -902,78 +1035,112 @@ export class LannaThreeEngine {
     }
   }
 
-  /** Cozy 3D Train Cabin ride sequence looking out the window at passing Lanna scenery */
-  public startTrainCabinRide(onArrive: () => void) {
+  /** Unobstructed panoramic scenic approach framing the destination station & Thai sign */
+  public startTrainCabinRide(onArrive: () => void, targetZone: ZoneId = 'village') {
     this.endTrainCabinRide(false);
     this.trainRideActive = true;
     this.trainRideElapsed = 0;
+    this.trainRideDuration = 4.2;
     this.trainRideOnArrive = onArrive;
     this.rainPoints.visible = false;
     this.splashPoints.visible = false;
 
-    const cabin = new THREE.Group();
+    const stInfo = TRAIN_STATIONS[targetZone] ?? TRAIN_STATIONS.village;
+
+    // Minimal low open railcar terrace at bottom edge so horizon & station stay 100% clear
+    const railcar = new THREE.Group();
     const woodMat = new THREE.MeshStandardMaterial({ map: this.textures.teakWood, color: 0x7c4728, roughness: 0.72 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.65 });
-    const seatMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.65 });
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(14, 0.12, 0.18), brassMat);
+    rail.position.set(0, -1.65, -2.6);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(14, 0.35, 0.6), woodMat);
+    sill.position.set(0, -2.1, -2.7);
+    railcar.add(rail, sill);
+    railcar.position.set(0, 140, 0);
 
-    // Wooden interior box framing panoramic side window facing -Z
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 6), woodMat);
-    floor.position.set(0, -1.6, 0);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 6), woodMat);
-    roof.position.set(0, 2.7, 0);
-    const wallLower = new THREE.Mesh(new THREE.BoxGeometry(10, 1.5, 0.25), woodMat);
-    wallLower.position.set(0, -0.8, -2.5);
-    const wallUpper = new THREE.Mesh(new THREE.BoxGeometry(10, 0.75, 0.25), woodMat);
-    wallUpper.position.set(0, 2.25, -2.5);
-    [-3.6, 0, 3.6].forEach((px) => {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.4, 0.32), woodMat);
-      pillar.position.set(px, 0.55, -2.5);
-      cabin.add(pillar);
-    });
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 0.28), trimMat);
-    rail.position.set(0, -0.02, -2.35);
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 1.2), seatMat);
-    bench.position.set(-2.3, -1.1, -1.55);
-    const lantern = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.13, 0.34, 8),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a }),
-    );
-    lantern.position.set(0, 2.25, -1.2);
-    const light = new THREE.PointLight(0xfde68a, 2.8, 12);
-    light.position.set(0, 1.9, -0.6);
-    cabin.add(floor, roof, wallLower, wallUpper, rail, bench, lantern, light);
-    cabin.position.set(0, 140, 0);
-
-    // Passing Lanna mountains, pines, golden flowers & poles outside the window
+    // Wide unobstructed panoramic valley, golden track, rolling hills & destination station building
     const scenery = new THREE.Group();
-    scenery.position.set(0, 138.2, -16);
-    const mtnMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.9 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
-    const meadow = new THREE.Mesh(new THREE.PlaneGeometry(140, 36), new THREE.MeshStandardMaterial({ color: 0x4ea15e, roughness: 0.9 }));
+    scenery.position.set(0, 138.0, -24);
+    const meadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 68),
+      new THREE.MeshStandardMaterial({ color: 0x4b9358, roughness: 0.92 }),
+    );
     meadow.rotation.x = -Math.PI / 2;
     meadow.position.y = -1.6;
     scenery.add(meadow);
-    for (let i = 0; i < 16; i++) {
-      const px = -42 + i * 6.0;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(8.5, 11 + (i % 3) * 3.5, 6), mtnMat);
-      peak.position.set(px, 3.8, -14 - (i % 2) * 4);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.8, 6), trunkMat);
-      trunk.position.set(px + 1.5, -0.7, -3.5);
-      const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.8, 6), pineMat);
-      foliage.position.set(px + 1.5, 1.4, -3.5);
-      scenery.add(peak, trunk, foliage);
-      if (i % 2 === 0) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 6), poleMat);
-        pole.position.set(px + 2.8, 1.0, 5.5);
-        scenery.add(pole);
+
+    // Winding iron railway track pointing directly toward destination station
+    const ballast = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 62),
+      new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 }),
+    );
+    ballast.rotation.x = -Math.PI / 2;
+    ballast.position.set(0, -1.52, -2);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
+    [-0.75, 0.75].forEach((rx) => {
+      const rBar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 62), railMat);
+      rBar.position.set(rx, -1.46, -2);
+      scenery.add(rBar);
+    });
+    scenery.add(ballast);
+
+    const mtnMat = new THREE.MeshStandardMaterial({ color: 0x2f684e, roughness: 0.92 });
+    const farMtnMat = new THREE.MeshStandardMaterial({ color: 0x3b7268, roughness: 0.95 });
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+
+    for (let i = 0; i < 12; i++) {
+      const px = -55 + i * 10.2;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(12, 13 + (i % 3) * 4, 6), i % 2 === 0 ? mtnMat : farMtnMat);
+      peak.position.set(px, 4.4, -30 - (i % 2) * 8);
+      scenery.add(peak);
+
+      // Keep foreground side trees clear of the center sightline!
+      if (Math.abs(px) > 10) {
+        const tx = px * 0.65;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.8, 6), trunkMat);
+        trunk.position.set(tx, -0.7, -8 + (i % 3) * 4);
+        const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.4, 6), pineMat);
+        foliage.position.set(tx, 1.4, -8 + (i % 3) * 4);
+        scenery.add(trunk, foliage);
       }
     }
 
-    this.trainCabinGroup = cabin;
+    // Destination station building + clear Thai name signboard straight ahead
+    const destGroup = new THREE.Group();
+    destGroup.position.set(0, -1.6, -18);
+    const plat = new THREE.Mesh(
+      new THREE.BoxGeometry(11.5, 0.45, 5.2),
+      new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.8 }),
+    );
+    plat.position.y = 0.22;
+    const hall = new THREE.Mesh(
+      new THREE.BoxGeometry(8.4, 3.2, 3.8),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72 }),
+    );
+    hall.position.set(0, 2.0, -0.4);
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(6.4, 2.3, 4),
+      new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.75 }),
+    );
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.25, 1, 0.72);
+    roof.position.set(0, 4.7, -0.4);
+
+    const signTex = createThaiSignTexture(stInfo.stationNameTh, stInfo.shortNameTh, stInfo.lineColorHex);
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, 1.55, 0.22),
+      new THREE.MeshBasicMaterial({ map: signTex }),
+    );
+    signBoard.position.set(0, 3.65, 1.75);
+    const glow = new THREE.PointLight(0xfde68a, 1.8, 16);
+    glow.position.set(0, 3.4, 3.2);
+    destGroup.add(plat, hall, roof, signBoard, glow);
+    scenery.add(destGroup);
+
+    this.trainCabinGroup = railcar;
     this.trainSceneryGroup = scenery;
-    this.scene.add(cabin, scenery);
+    this.scene.add(railcar, scenery);
   }
 
   public skipTrainCabinRide() {
@@ -1245,6 +1412,30 @@ export class LannaThreeEngine {
   };
 
   private updateSimulation(dt: number, elapsed: number) {
+    if (this.mode === 'creator') {
+      // Close-up 360° rotatable Homestay veranda morning check-in stage for Hero + Pet Dog
+      const w = this.container.clientWidth || window.innerWidth;
+      const h = this.container.clientHeight || window.innerHeight;
+      const isLandscape = w >= h;
+      this.playerRig.root.rotation.y = this.creatorYaw;
+      this.dogRig.root.rotation.y = this.creatorYaw - 0.14;
+      this.creatorFoliage.forEach((f, idx) => {
+        f.rotation.z = Math.sin(elapsed * 1.4 + idx * 1.1) * 0.04;
+      });
+      if (isLandscape) {
+        this.camera.position.set(-1.55, 1.85, 7.6);
+        this.camera.lookAt(-1.45, 0.95, 0.45);
+      } else {
+        // Portrait mobile / iPad: pull back slightly so full head/hat + dog clear the top pill & bottom hint
+        this.camera.position.set(0.55, 1.95, 9.6);
+        this.camera.lookAt(0.55, -1.25, 0.45);
+      }
+      animateChubbyRig(this.playerRig, 0, 0, elapsed);
+      this.dogRig.tail.rotation.z = Math.sin(elapsed * 10) * 0.4;
+      this.dogRig.headGroup.rotation.z = Math.sin(elapsed * 2.1) * 0.1;
+      return;
+    }
+
     if (!this.world) return;
 
     // Animate world props (waterfalls, water UV, tungs, sky lanterns, carousel, ferris wheel, elephants)
@@ -1272,17 +1463,21 @@ export class LannaThreeEngine {
     this.world.animatedProps.elephants.forEach((el, i) => {
       el.rotation.y += Math.sin(elapsed * 0.7 + i) * 0.004;
     });
+    const isLowFx = this.graphicsQuality === 'low';
     if (this.world.animatedProps.steamParticles) {
-      const attr = this.world.animatedProps.steamParticles.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < attr.count; i++) {
-        let sy = attr.getY(i) + dt * 0.9;
-        if (sy > 5.5) sy = 0.6;
-        attr.setY(i, sy);
+      this.world.animatedProps.steamParticles.visible = !isLowFx;
+      if (!isLowFx) {
+        const attr = this.world.animatedProps.steamParticles.geometry.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < attr.count; i++) {
+          let sy = attr.getY(i) + dt * 0.9;
+          if (sy > 5.5) sy = 0.6;
+          attr.setY(i, sy);
+        }
+        attr.needsUpdate = true;
       }
-      attr.needsUpdate = true;
     }
 
-    if (this.world.animatedProps.fireflies && this.world.animatedProps.fireflies.visible) {
+    if (this.world.animatedProps.fireflies && this.world.animatedProps.fireflies.visible && !isLowFx) {
       const ffAttr = this.world.animatedProps.fireflies.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < ffAttr.count; i++) {
         const fy = ffAttr.getY(i) + Math.sin(elapsed * 2.2 + i) * dt * 0.45;
@@ -1291,7 +1486,7 @@ export class LannaThreeEngine {
       ffAttr.needsUpdate = true;
     }
 
-    if (this.world.animatedProps.emberPoints) {
+    if (this.world.animatedProps.emberPoints && !isLowFx) {
       const emAttr = this.world.animatedProps.emberPoints.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < emAttr.count; i++) {
         let ey = emAttr.getY(i) + dt * (0.65 + (i % 4) * 0.18);
@@ -1302,7 +1497,7 @@ export class LannaThreeEngine {
     }
 
     // Butterflies, Drifting Petals, Roaming Village Dogs & Swinging House Doors
-    if (this.world.animatedProps.butterflies) {
+    if (this.world.animatedProps.butterflies && !isLowFx) {
       for (const b of this.world.animatedProps.butterflies) {
         const ph = elapsed * b.speed + b.phase;
         b.group.position.set(
@@ -1316,7 +1511,7 @@ export class LannaThreeEngine {
         b.rightWing.rotation.y = -flap;
       }
     }
-    if (this.world.animatedProps.petals) {
+    if (this.world.animatedProps.petals && !isLowFx) {
       const pAttr = this.world.animatedProps.petals.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pAttr.count; i++) {
         let py = pAttr.getY(i) - dt * 1.25;
@@ -1443,27 +1638,7 @@ export class LannaThreeEngine {
       return;
     }
 
-    if (this.mode === 'creator') {
-      // Close-up 360° rotatable studio stage for Hero + Pet Dog
-      const w = this.container.clientWidth || window.innerWidth;
-      const h = this.container.clientHeight || window.innerHeight;
-      const isLandscape = w >= h;
-      this.playerRig.root.rotation.y = this.creatorYaw;
-      this.dogRig.root.rotation.y = this.creatorYaw - 0.12;
-      if (isLandscape) {
-        // Look slightly left of the Hero+Dog (at x=5.4..6.95) so they render cleanly in the right open half
-        this.camera.position.set(4.55, 2.05, 11.2);
-        this.camera.lookAt(4.65, 1.0, 5.4);
-      } else {
-        // Portrait: step back slightly and look below feet so Hero+Dog stand clearly in the upper 45% above the bottom sheet
-        this.camera.position.set(6.15, 1.85, 12.6);
-        this.camera.lookAt(6.15, -0.85, 5.4);
-      }
-      animateChubbyRig(this.playerRig, 0, 0, elapsed);
-      this.dogRig.tail.rotation.z = Math.sin(elapsed * 10) * 0.4;
-      this.dogRig.headGroup.rotation.z = Math.sin(elapsed * 2.1) * 0.1;
-      return;
-    }
+    // (creator mode handled at top of updateSimulation before !this.world check)
 
     // Rain-only-outdoors occlusion every frame so rain stops the instant player walks inside!
     const rainActiveNow = this.weather === 'light_rain' || this.weather === 'heavy_rain';
@@ -1473,12 +1648,14 @@ export class LannaThreeEngine {
       this.splashPoints.visible = rainActiveNow && !playerIndoors;
     }
 
-    // Active 3D Train Cabin Ride Animation
+    // Active unobstructed panoramic Train Approach Animation toward destination station
     if (this.trainRideActive && this.trainCabinGroup && this.trainSceneryGroup) {
       this.trainRideElapsed += dt;
-      this.camera.position.set(Math.sin(elapsed * 9) * 0.04, 140.45 + Math.sin(elapsed * 14) * 0.035, 1.35);
-      this.camera.lookAt(0, 140.1, -18);
-      this.trainSceneryGroup.position.x = ((this.trainRideElapsed * 16) % 48) - 24;
+      const tNorm = Math.min(1, this.trainRideElapsed / this.trainRideDuration);
+      const ease = 1 - Math.pow(1 - tNorm, 2);
+      this.camera.position.set(Math.sin(elapsed * 1.6) * 0.16, 140.5 + Math.sin(elapsed * 9) * 0.025, 1.2 - ease * 0.9);
+      this.camera.lookAt(0, 139.6, -42);
+      this.trainSceneryGroup.position.z = -26 + ease * 20;
       if (this.trainRideElapsed >= this.trainRideDuration) {
         this.endTrainCabinRide(true);
       }
@@ -1570,66 +1747,83 @@ export class LannaThreeEngine {
     this.playerPos.y = THREE.MathUtils.damp(this.playerPos.y, floorY, 14, dt);
     this.walkDist += actualSpeed * dt;
 
-    if (this.mountedVehicle && this.vehicleRig) {
-      this.vehicleRig.root.visible = true;
-      this.vehicleRig.root.position.copy(this.playerPos);
-      this.vehicleRig.root.rotation.y = this.playerRotY;
-      this.vehicleRig.wheels.forEach((w) => {
-        w.rotation.x += actualSpeed * dt * 2.4;
-      });
-      this.playerRig.root.position.set(
-        this.playerPos.x,
-        this.playerPos.y + this.vehicleRig.seatOffsetY - 0.52,
-        this.playerPos.z,
-      );
-      this.playerRig.root.rotation.y = this.playerRotY;
-      animateSeatedRig(this.playerRig, elapsed);
-      if (this.bicycleMesh) this.bicycleMesh.visible = false;
-      this.swimSplashPoints.visible = false;
-    } else if (this.ridingBicycle && this.bicycleMesh) {
-      if (this.vehicleRig) this.vehicleRig.root.visible = false;
-      this.bicycleMesh.visible = true;
-      this.bicycleMesh.position.copy(this.playerPos);
-      this.bicycleMesh.rotation.y = this.playerRotY;
-      const fW = this.bicycleMesh.getObjectByName('frontWheel');
-      const rW = this.bicycleMesh.getObjectByName('rearWheel');
-      const crank = this.bicycleMesh.getObjectByName('pedalCrank');
-      if (fW) fW.rotation.x += actualSpeed * dt * 2.6;
-      if (rW) rW.rotation.x += actualSpeed * dt * 2.6;
-      if (crank) crank.rotation.x += actualSpeed * dt * 1.4;
-      this.playerRig.root.position.set(this.playerPos.x, this.playerPos.y + 0.56, this.playerPos.z);
-      this.playerRig.root.rotation.y = this.playerRotY;
-      animateSeatedRig(this.playerRig, elapsed);
-      if (actualSpeed > 0.2) {
-        this.playerRig.root.rotation.z = Math.sin(elapsed * 8) * 0.05;
+    if (this.isSitting) {
+      if (Math.hypot(moveX, moveZ) > 0.15) {
+        this.isSitting = false;
+        this.callbacks.onSitChange?.(false);
       } else {
+        this.playerPos.copy(this.seatPos);
+        this.playerRotY = this.seatRotY;
+        this.playerRig.root.position.set(this.seatPos.x, this.seatPos.y, this.seatPos.z);
+        this.playerRig.root.rotation.y = this.seatRotY;
         this.playerRig.root.rotation.z = 0;
-      }
-      this.swimSplashPoints.visible = false;
-    } else {
-      if (this.vehicleRig) this.vehicleRig.root.visible = false;
-      if (this.bicycleMesh) this.bicycleMesh.visible = false;
-      this.playerRig.root.position.copy(this.playerPos);
-      this.playerRig.root.rotation.y = this.playerRotY;
-      this.playerRig.root.rotation.z = 0;
-      if (inWater) {
-        animateSwimmingRig(this.playerRig, actualSpeed, elapsed);
-        this.swimSplashPoints.visible = true;
-        this.swimSplashPoints.position.set(this.playerPos.x, this.playerPos.y + 0.15, this.playerPos.z);
-        const spAttr = this.swimSplashPoints.geometry.attributes.position as THREE.BufferAttribute;
-        for (let i = 0; i < spAttr.count; i++) {
-          let sy = spAttr.getY(i) + dt * 1.4;
-          if (sy > 0.65) {
-            sy = 0.05;
-            spAttr.setX(i, (Math.random() - 0.5) * 1.4);
-            spAttr.setZ(i, (Math.random() - 0.5) * 1.4);
-          }
-          spAttr.setY(i, sy);
-        }
-        spAttr.needsUpdate = true;
-      } else {
+        animateSeatedRig(this.playerRig, elapsed);
         this.swimSplashPoints.visible = false;
-        animateChubbyRig(this.playerRig, this.walkDist, actualSpeed, elapsed);
+      }
+    }
+
+    if (!this.isSitting) {
+      if (this.mountedVehicle && this.vehicleRig) {
+        this.vehicleRig.root.visible = true;
+        this.vehicleRig.root.position.copy(this.playerPos);
+        this.vehicleRig.root.rotation.y = this.playerRotY;
+        this.vehicleRig.wheels.forEach((w) => {
+          w.rotation.x += actualSpeed * dt * 2.4;
+        });
+        this.playerRig.root.position.set(
+          this.playerPos.x,
+          this.playerPos.y + this.vehicleRig.seatOffsetY - 0.52,
+          this.playerPos.z,
+        );
+        this.playerRig.root.rotation.y = this.playerRotY;
+        animateSeatedRig(this.playerRig, elapsed);
+        if (this.bicycleMesh) this.bicycleMesh.visible = false;
+        this.swimSplashPoints.visible = false;
+      } else if (this.ridingBicycle && this.bicycleMesh) {
+        if (this.vehicleRig) this.vehicleRig.root.visible = false;
+        this.bicycleMesh.visible = true;
+        this.bicycleMesh.position.copy(this.playerPos);
+        this.bicycleMesh.rotation.y = this.playerRotY;
+        const fW = this.bicycleMesh.getObjectByName('frontWheel');
+        const rW = this.bicycleMesh.getObjectByName('rearWheel');
+        const crank = this.bicycleMesh.getObjectByName('pedalCrank');
+        if (fW) fW.rotation.x += actualSpeed * dt * 2.6;
+        if (rW) rW.rotation.x += actualSpeed * dt * 2.6;
+        if (crank) crank.rotation.x += actualSpeed * dt * 1.4;
+        this.playerRig.root.position.set(this.playerPos.x, this.playerPos.y + 0.56, this.playerPos.z);
+        this.playerRig.root.rotation.y = this.playerRotY;
+        animateSeatedRig(this.playerRig, elapsed);
+        if (actualSpeed > 0.2) {
+          this.playerRig.root.rotation.z = Math.sin(elapsed * 8) * 0.05;
+        } else {
+          this.playerRig.root.rotation.z = 0;
+        }
+        this.swimSplashPoints.visible = false;
+      } else {
+        if (this.vehicleRig) this.vehicleRig.root.visible = false;
+        if (this.bicycleMesh) this.bicycleMesh.visible = false;
+        this.playerRig.root.position.copy(this.playerPos);
+        this.playerRig.root.rotation.y = this.playerRotY;
+        this.playerRig.root.rotation.z = 0;
+        if (inWater) {
+          animateSwimmingRig(this.playerRig, actualSpeed, elapsed);
+          this.swimSplashPoints.visible = true;
+          this.swimSplashPoints.position.set(this.playerPos.x, this.playerPos.y + 0.15, this.playerPos.z);
+          const spAttr = this.swimSplashPoints.geometry.attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < spAttr.count; i++) {
+            let sy = spAttr.getY(i) + dt * 1.4;
+            if (sy > 0.65) {
+              sy = 0.05;
+              spAttr.setX(i, (Math.random() - 0.5) * 1.4);
+              spAttr.setZ(i, (Math.random() - 0.5) * 1.4);
+            }
+            spAttr.setY(i, sy);
+          }
+          spAttr.needsUpdate = true;
+        } else {
+          this.swimSplashPoints.visible = false;
+          animateChubbyRig(this.playerRig, this.walkDist, actualSpeed, elapsed);
+        }
       }
     }
 
@@ -1785,6 +1979,52 @@ export class LannaThreeEngine {
       this.dogNearInteract = nearest !== null;
       this.callbacks.onNearbyTargetChange(nearest);
       this.callbacks.onLabelsUpdate(this.computeProjectedLabels());
+    }
+
+    // Uncle Chai walking outside when knocked at night
+    if (this.uncleChaiActor?.active) {
+      const ua = this.uncleChaiActor;
+      const dz = ua.targetZ - ua.rig.root.position.z;
+      if (Math.abs(dz) > 0.12) {
+        const step = Math.sign(dz) * Math.min(Math.abs(dz), dt * 2.6);
+        ua.rig.root.position.z += step;
+        ua.rig.root.position.y = this.sampleWalkableHeight(ua.rig.root.position.x, ua.rig.root.position.z);
+        ua.rig.root.rotation.y = 0;
+        animateChubbyRig(ua.rig, elapsed * 8, 2.6, elapsed);
+      } else {
+        const toPlayerX = this.playerPos.x - ua.rig.root.position.x;
+        const toPlayerZ = this.playerPos.z - ua.rig.root.position.z;
+        ua.rig.root.rotation.y = Math.atan2(toPlayerX, toPlayerZ);
+        animateChubbyRig(ua.rig, 0, 0, elapsed);
+        ua.rig.rightArm.rotation.x = -2.2 + Math.sin(elapsed * 7) * 0.35;
+      }
+    }
+
+    // Throttled Distance Culling (~6Hz) for props & lamps so iPad/mobile holds 60 FPS
+    this.cullTimer += dt;
+    if (this.cullTimer >= 0.16) {
+      this.cullTimer = 0;
+      const maxPropDistSq = (this.graphicsQuality === 'low' ? 42 : 68) ** 2;
+      const px = this.playerPos.x;
+      const pz = this.playerPos.z;
+      for (const item of this.cullableObjects) {
+        const dx = item.x - px;
+        const dz = item.z - pz;
+        const show = item.baseVisible && (dx * dx + dz * dz <= maxPropDistSq);
+        if (item.obj.visible !== show) item.obj.visible = show;
+      }
+      if (this.world.animatedProps.houseLights) {
+        const maxLightDistSq = (this.graphicsQuality === 'low' ? 36 : 58) ** 2;
+        const tp = getTimePhase(this.gameMinutes);
+        const lightStrength = Math.max(0.24, Math.max(tp.sunsetBlend * 1.65, tp.nightBlend * 2.85));
+        for (const pl of this.world.animatedProps.houseLights) {
+          const dx = pl.position.x - px;
+          const dz = pl.position.z - pz;
+          const nearby = dx * dx + dz * dz <= maxLightDistSq;
+          pl.visible = nearby;
+          pl.intensity = nearby ? lightStrength : 0;
+        }
+      }
     }
 
     // Multiplayer position broadcast (~10Hz)

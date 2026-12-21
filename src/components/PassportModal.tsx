@@ -1,5 +1,5 @@
 import React from 'react';
-import { getXpForNextLevel, MAX_LEVEL } from '../game/rules';
+import { getPassportObjectives, getXpForNextLevel, MAX_LEVEL } from '../game/rules';
 import { PlayerProgress } from '../game/types';
 import { PASSPORT_LANDMARKS, ZONES } from '../game/worldData';
 import { CREATOR_SIGNATURE_SRC, useProcessedSignature } from '../utils/signature';
@@ -29,6 +29,9 @@ export const PassportModal: React.FC<PassportModalProps> = ({
   const nextXp = getXpForNextLevel(level);
   const breakfastStage = progress.homestayBreakfastStage ?? 'none';
   const signature = useProcessedSignature();
+  const objectives = getPassportObjectives(progress);
+  const doneObjCount = objectives.filter((o) => o.done).length;
+  const objPct = Math.round((doneObjCount / Math.max(1, objectives.length)) * 100);
 
   return (
     <div
@@ -36,6 +39,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
       style={{ backgroundColor: 'rgba(10, 6, 4, 0.88)' }}
     >
       <div
+        data-testid="passport-modal"
         className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border-2 border-amber-400 shadow-2xl"
         style={{ backgroundColor: 'rgba(26, 15, 9, 0.99)' }}
       >
@@ -61,6 +65,54 @@ export const PassportModal: React.FC<PassportModalProps> = ({
         </div>
 
         <div className="overflow-y-auto p-4 sm:p-5 space-y-5">
+          {/* Objective Tracker Bar */}
+          <section
+            data-testid="passport-objective-tracker"
+            className="rounded-2xl border-2 border-emerald-500/60 bg-stone-950/75 p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-lanna-ornate text-lg font-bold text-emerald-300">
+                🎯 เป้าหมายการเดินทาง (ทำอะไรต่อดี?)
+              </h3>
+              <span className="font-lanna-ui text-xs font-bold text-amber-200 tabular-nums">
+                {doneObjCount}/{objectives.length} สำเร็จ ({objPct}%)
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-stone-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-300"
+                style={{ width: `${objPct}%` }}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {objectives.map((obj) => (
+                <div
+                  key={obj.id}
+                  className={`rounded-xl border px-3 py-2 flex items-start justify-between gap-2 ${
+                    obj.done
+                      ? 'border-emerald-500/50 bg-emerald-950/35'
+                      : 'border-amber-500/35 bg-stone-900/75'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-lanna-ui text-xs font-bold text-amber-100 flex items-center gap-1.5">
+                      <span>{obj.done ? '✅' : '⬜'}</span>
+                      <span className="truncate">{obj.labelTh}</span>
+                    </div>
+                    <p className="font-lanna-body text-[11px] text-amber-100/75 leading-snug mt-0.5">
+                      {obj.detailTh}
+                    </p>
+                  </div>
+                  {obj.progressText && (
+                    <span className="shrink-0 font-lanna-ui text-[11px] font-bold text-amber-300 tabular-nums">
+                      {obj.progressText}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+
           {/* Next Region Teaser when all 7 stamps collected */}
           {allComplete && (
             <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-950/75 p-4 text-center space-y-1">

@@ -477,7 +477,16 @@ export function buildChubbyCharacter(
     bridge.position.set(0, 0.05, 0.36);
     headGroup.add(bridge);
   }
-  if (wardrobe.shoesAccId.includes('hat_straw')) {
+  if (wardrobe.shoesAccId.includes('secret_summer_hat')) {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.25 }));
+    brim.position.set(0, 0.32, 0);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.4 }));
+    crown.position.set(0, 0.42, 0);
+    const sunBand = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.03, 8, 20), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.7 }));
+    sunBand.rotation.x = Math.PI / 2;
+    sunBand.position.set(0, 0.35, 0);
+    headGroup.add(brim, crown, sunBand);
+  } else if (wardrobe.shoesAccId.includes('hat_straw')) {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.04, 18), new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.8 }));
     brim.position.set(0, 0.31, 0);
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.8 }));
@@ -505,13 +514,25 @@ export function buildChubbyCharacter(
     bodyGroup.add(strap, pouch, stripe);
   }
   if (wardrobe.shoesAccId.includes('scarf')) {
-    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 16), shoeMat);
+    const isRainy = wardrobe.shoesAccId.includes('secret_rainy');
+    const isWinter = wardrobe.shoesAccId.includes('secret_winter');
+    const scarfMat = isRainy
+      ? new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.45 })
+      : isWinter
+      ? new THREE.MeshStandardMaterial({ color: 0x6366f1, emissive: 0x4338ca, emissiveIntensity: 0.45, roughness: 0.42 })
+      : shoeMat;
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.085, 8, 16), scarfMat);
     wrap.rotation.x = Math.PI / 2;
     wrap.position.set(0, 1.15, 0);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.06), shoeMat);
-    tail.position.set(0.18, 0.95, 0.36);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 0.06), scarfMat);
+    tail.position.set(0.18, 0.92, 0.36);
     tail.rotation.z = -0.15;
     bodyGroup.add(wrap, tail);
+    if (isRainy || isWinter) {
+      const starGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      starGem.position.set(0.18, 0.98, 0.42);
+      bodyGroup.add(starGem);
+    }
   }
   if (isBoots) {
     const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.025, 6, 16), silverMat);
@@ -609,6 +630,58 @@ export function animateSeatedRig(rig: ChubbyRig, time: number) {
   rig.leftArm.rotation.x = -0.78;
   rig.rightArm.rotation.x = -0.78;
   rig.headGroup.rotation.y = Math.sin(time * 0.9) * 0.06;
+}
+
+/** Attach authentic bronze & crimson Lanna Warrior armor to a character rig */
+export function attachWarriorArmor(rig: ChubbyRig) {
+  const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.72, roughness: 0.28 });
+  const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.32 });
+  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.55 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
+
+  // Chestplate + embossed gold medallion
+  const breastplate = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.5, 10), bronzeMat);
+  breastplate.position.set(0, 0.88, 0.02);
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), goldMat);
+  chestGem.position.set(0, 0.92, 0.45);
+  // Crimson battle sash & leather waist belt
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.14, 12), crimsonMat);
+  belt.position.set(0, 0.62, 0);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.08), goldMat);
+  buckle.position.set(0, 0.62, 0.46);
+  // Layered shoulder pauldrons
+  [-0.5, 0.5].forEach((px) => {
+    const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), bronzeMat);
+    pauldron.position.set(px, 1.12, 0);
+    pauldron.rotation.z = px > 0 ? -0.35 : 0.35;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 6, 14), goldMat);
+    rim.position.set(px, 1.1, 0);
+    rim.rotation.x = Math.PI / 2;
+    rig.bodyGroup.add(pauldron, rim);
+  });
+  // Flowing crimson warrior cape
+  const cape = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.86, 0.06), crimsonMat);
+  cape.position.set(0, 0.72, -0.45);
+  cape.rotation.x = 0.12;
+  rig.bodyGroup.add(breastplate, chestGem, belt, buckle, cape);
+
+  // Shin guards on both legs
+  [rig.leftLeg, rig.rightLeg].forEach((leg) => {
+    const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.24, 10), darkIronMat);
+    greave.position.set(0, -0.22, 0.04);
+    leg.add(greave);
+  });
+
+  // Lanna Bronze Warrior Headband & Plumed Helmet Crest
+  const headband = new THREE.Mesh(new THREE.TorusGeometry(0.385, 0.045, 8, 20), bronzeMat);
+  headband.rotation.x = Math.PI / 2;
+  headband.position.set(0, 0.16, 0);
+  const crestBase = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 8), goldMat);
+  crestBase.position.set(0, 0.42, 0.06);
+  const plume = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.34), crimsonMat);
+  plume.position.set(0, 0.48, -0.14);
+  plume.rotation.x = -0.35;
+  rig.headGroup.add(headband, crestBase, plume);
 }
 
 export function buildPetDog(contactShadowTex?: THREE.Texture): DogRig {

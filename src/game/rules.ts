@@ -1,9 +1,13 @@
 import { CATALOG_BY_ID, CATALOG_ITEMS } from './catalog';
 import {
+  ActiveFestivalInfo,
   BikeRentalState,
+  CareerDef,
   FriendEntry,
   MoodState,
   OriginId,
+  PassportObjectiveItem,
+  PaymentMethod,
   PlayerProgress,
   QuestDef,
   SeasonType,
@@ -14,7 +18,7 @@ import {
   WeatherType,
   ZoneId,
 } from './types';
-import { CAREERS, NPCS, ORIGINS, QUESTS, SIAMSIE_FORTUNES, STAR_FAIR_PRIZES, TRAIN_STATIONS, VEHICLES, ZONES } from './worldData';
+import { CAREERS, NPCS, ORIGINS, PASSPORT_LANDMARKS, QUESTS, SIAMSIE_FORTUNES, STAR_FAIR_PRIZES, TRAIN_STATIONS, VEHICLES, ZONES } from './worldData';
 
 export function createInitialProgress(
   origin: OriginId = 'china',
@@ -85,6 +89,10 @@ export function createInitialProgress(
     homestayBreakfastStage: 'none',
     showWatermark: true,
     prestigeCount: 0,
+    bankBalance: 1200,
+    cardBalance: 400,
+    cardActive: true,
+    graphicsQuality: 'high',
   };
 }
 
@@ -280,14 +288,19 @@ export function getMatchedScenicPhotoQuests(
   return out;
 }
 
-/** 1 real second = 75 in-game seconds (1.25 in-game minutes) for a brisk lively day/night cycle */
+/**
+ * Hybrid Time System: 1 real second = 0.625 in-game minutes (37.5 in-game seconds).
+ * 1 full 24-hour in-game day = 1440 / 0.625 = 2304 real seconds ≈ 38.4 real minutes!
+ */
+export const IN_GAME_MINUTES_PER_REAL_SEC = 0.625;
+
 export function advanceGameTime(
   gameMinutes: number,
   dayCount: number,
   season: SeasonType,
   realSeconds: number,
 ): { gameMinutes: number; dayCount: number; season: SeasonType; wrappedDay: boolean } {
-  const total = gameMinutes + realSeconds * 1.25;
+  const total = gameMinutes + realSeconds * IN_GAME_MINUTES_PER_REAL_SEC;
   if (total < 1440) {
     return { gameMinutes: total, dayCount, season, wrappedDay: false };
   }
@@ -1097,4 +1110,291 @@ export function getTrainStationStatus(
     stationNameTh: st.stationNameTh,
   };
 }
+
+/** Check if a job shift is currently open based on game clock (handles overnight shifts like 20:00-04:00) */
+export function isCareerOpenNow(career: CareerDef, gameMinutes: number): {
+  open: boolean;
+  labelTh: string;
+} {
+  if (career.openHour === 0 && career.closeHour === 24) {
+    return { open: true, labelTh: 'เปิดตลอดวัน' };
+  }
+  const hour = (gameMinutes % 1440) / 60;
+  const open =
+    career.openHour < career.closeHour
+      ? hour >= career.openHour && hour < career.closeHour
+      : hour >= career.openHour || hour < career.closeHour;
+  return {
+    open,
+    labelTh: open ? `เปิดรับงาน (${career.shiftWindowTh})` : `พักกะ • เปิด ${career.shiftWindowTh}`,
+  };
+}
+
+/** Sync major Lanna seasonal festivals to real-world calendar date windows */
+export function getActiveRealWorldFestival(date: Date = new Date()): ActiveFestivalInfo | null {
+  const month = date.getMonth() + 1; // 1..12
+  const day = date.getDate();
+
+  if (month === 11) {
+    return {
+      id: 'fest_yipeng',
+      nameTh: 'เทศกาลยี่เป็งและลอยกระทง',
+      badgeIcon: '🏮',
+      windowLabelTh: 'พฤศจิกายน',
+      descTh: 'ค่ำคืนแห่งโคมลอยนับพันดวงเหนือท้องฟ้าเวียงเหนือและริมน้ำ',
+      accentHex: '#f59e0b',
+      recommendedZone: 'night_market',
+    };
+  }
+  if (month === 4 && day >= 8 && day <= 20) {
+    return {
+      id: 'fest_songkran',
+      nameTh: 'ป๋าเวณีปี๋ใหม่เมือง (สงกรานต์)',
+      badgeIcon: '💦',
+      windowLabelTh: '8–20 เมษายน',
+      descTh: 'สรงน้ำพระ ปักตุงเจดีย์ทราย และรดน้ำดำหัวขอพรผู้ใหญ่ในหมู่บ้าน',
+      accentHex: '#0ea5e9',
+      recommendedZone: 'village',
+    };
+  }
+  if ((month === 12) || month === 1 || (month === 2 && day <= 15)) {
+    return {
+      id: 'fest_winter_mist',
+      nameTh: 'ฤดูกาลทะเลหมอกและลมหนาว',
+      badgeIcon: '❄️',
+      windowLabelTh: 'ธ.ค. – 15 ก.พ.',
+      descTh: 'อากาศเย็นสบาย ชมดาวที่หอดูดาวและจิบชาอุ่นบนดอยหมอก',
+      accentHex: '#6366f1',
+      recommendedZone: 'mountain',
+    };
+  }
+  if ((month === 2 && day >= 16) || (month === 3 && day <= 15)) {
+    return {
+      id: 'fest_flower_bloom',
+      nameTh: 'เทศกาลไม้ดอกเมืองหนาว',
+      badgeIcon: '🌸',
+      windowLabelTh: '16 ก.พ. – 15 มี.ค.',
+      descTh: 'ทุ่งดอกคอสมอสและลาเวนเดอร์รอบโฮมสเตย์ริมน้ำกำลังบานสะพรั่ง',
+      accentHex: '#ec4899',
+      recommendedZone: 'homestay',
+    };
+  }
+  return null;
+}
+
+/** Observatory special challenge rewards a Seasonal Secret Wearable Item (NO cash reward!) */
+export function getObservatorySeasonalReward(season: SeasonType): {
+  itemId: string;
+  nameTh: string;
+  seasonLabelTh: string;
+  colorHex: string;
+  descTh: string;
+} {
+  if (season === 'summer') {
+    return {
+      itemId: 'secret_summer_hat',
+      nameTh: 'หมวกสานสุริยะลับเฉพาะฤดูร้อน',
+      seasonLabelTh: 'ฤดูร้อน',
+      colorHex: '#f59e0b',
+      descTh: 'ของสวมใส่ลับประจำฤดูร้อนจากหอดูดาวเวียงเหนือ ประดับลวดลายสุริยะทองคำ',
+    };
+  }
+  if (season === 'rainy') {
+    return {
+      itemId: 'secret_rainy_scarf',
+      nameTh: 'ผ้าคลุมไหล่สายฝนดาราฤดูฝน',
+      seasonLabelTh: 'ฤดูฝน',
+      colorHex: '#0284c7',
+      descTh: 'ของสวมใส่ลับประจำฤดูฝนจากหอดูดาวเวียงเหนือ สีครามระยิบดั่งฟ้ายามฝนซา',
+    };
+  }
+  return {
+    itemId: 'secret_winter_scarf',
+    nameTh: 'ผ้าพันคอทางช้างเผือกฤดูหนาว',
+    seasonLabelTh: 'ฤดูหนาว',
+    colorHex: '#6366f1',
+    descTh: 'ของสวมใส่ลับประจำฤดูหนาวจากหอดูดาวเวียงเหนือ ทอประกายดาราใต้แสงจันทร์',
+  };
+}
+
+/** Process a purchase using Cash (wallet), Card, or Scan QR (bank balance). */
+export function processPayment(
+  progress: PlayerProgress,
+  amount: number,
+  method: PaymentMethod,
+): { ok: boolean; next: PlayerProgress; messageTh: string } {
+  const safeAmount = Math.max(0, Math.round(amount));
+  const bankBalance = Math.max(0, progress.bankBalance ?? 0);
+  const cardBalance = Math.max(0, progress.cardBalance ?? 0);
+  const cardActive = progress.cardActive !== false;
+
+  if (safeAmount === 0) {
+    return { ok: true, next: progress, messageTh: 'ไม่มียอดชำระ' };
+  }
+
+  if (method === 'cash') {
+    if (progress.baht < safeAmount) {
+      return {
+        ok: false,
+        next: progress,
+        messageTh: `เงินสดไม่พอ (มี ฿${progress.baht} ต้องใช้ ฿${safeAmount})`,
+      };
+    }
+    return {
+      ok: true,
+      next: { ...progress, baht: progress.baht - safeAmount },
+      messageTh: `ชำระเงินสด ฿${safeAmount} สำเร็จ`,
+    };
+  }
+
+  if (method === 'card') {
+    if (!cardActive) {
+      return {
+        ok: false,
+        next: progress,
+        messageTh: 'บัตรยังถูกระงับอยู่ กรุณาเปิดใช้ที่ธนาคารเวียงเหนือ',
+      };
+    }
+    if (cardBalance < safeAmount) {
+      return {
+        ok: false,
+        next: progress,
+        messageTh: `ยอดในบัตรไม่พอ (มี ฿${cardBalance} ต้องใช้ ฿${safeAmount})`,
+      };
+    }
+    return {
+      ok: true,
+      next: { ...progress, cardBalance: cardBalance - safeAmount },
+      messageTh: `ชำระผ่านบัตร ฿${safeAmount} สำเร็จ`,
+    };
+  }
+
+  if (bankBalance < safeAmount) {
+    return {
+      ok: false,
+      next: progress,
+      messageTh: `เงินฝากธนาคารไม่พอสแกนจ่าย (มี ฿${bankBalance} ต้องใช้ ฿${safeAmount})`,
+    };
+  }
+  return {
+    ok: true,
+    next: { ...progress, bankBalance: bankBalance - safeAmount },
+    messageTh: `สแกนจ่ายจากธนาคาร ฿${safeAmount} สำเร็จ`,
+  };
+}
+
+/** Deposit, withdraw, top up card, or move card funds back to bank account. */
+export function transferBankFunds(
+  progress: PlayerProgress,
+  direction: 'deposit' | 'withdraw' | 'topup_card' | 'card_to_bank',
+  amount: number,
+): { ok: boolean; next: PlayerProgress; messageTh: string } {
+  const amt = Math.floor(amount);
+  if (!Number.isFinite(amt) || amt <= 0) {
+    return { ok: false, next: progress, messageTh: 'กรุณาระบุจำนวนเงินมากกว่า 0 บาท' };
+  }
+  const cash = Math.max(0, progress.baht);
+  const bank = Math.max(0, progress.bankBalance ?? 0);
+  const card = Math.max(0, progress.cardBalance ?? 0);
+
+  if (direction === 'deposit') {
+    if (cash < amt) {
+      return { ok: false, next: progress, messageTh: `เงินสดไม่พอฝาก (มี ฿${cash})` };
+    }
+    return {
+      ok: true,
+      next: { ...progress, baht: cash - amt, bankBalance: bank + amt },
+      messageTh: `ฝากเงินสดเข้าธนาคาร ฿${amt} เรียบร้อย`,
+    };
+  }
+
+  if (direction === 'withdraw') {
+    if (bank < amt) {
+      return { ok: false, next: progress, messageTh: `ยอดเงินฝากไม่พอถอน (มี ฿${bank})` };
+    }
+    return {
+      ok: true,
+      next: { ...progress, baht: cash + amt, bankBalance: bank - amt },
+      messageTh: `ถอนเงินสดจากธนาคาร ฿${amt} เรียบร้อย`,
+    };
+  }
+
+  if (direction === 'topup_card') {
+    if (bank < amt) {
+      return { ok: false, next: progress, messageTh: `ยอดเงินฝากไม่พอเติมบัตร (มี ฿${bank})` };
+    }
+    return {
+      ok: true,
+      next: { ...progress, bankBalance: bank - amt, cardBalance: card + amt, cardActive: true },
+      messageTh: `เติมเงินเข้าบัตร ฿${amt} เรียบร้อย`,
+    };
+  }
+
+  if (card < amt) {
+    return { ok: false, next: progress, messageTh: `ยอดในบัตรไม่พอโอนกลับ (มี ฿${card})` };
+  }
+  return {
+    ok: true,
+    next: { ...progress, cardBalance: card - amt, bankBalance: bank + amt },
+    messageTh: `โอนเงินจากบัตรเข้าบัญชีธนาคาร ฿${amt} เรียบร้อย`,
+  };
+}
+
+/** Objective checklist shown prominently in the Passport Tracker Bar. */
+export function getPassportObjectives(progress: PlayerProgress): PassportObjectiveItem[] {
+  const activeGuide = getActiveQuestGuide(progress);
+  const stampsCount = Object.keys(progress.passportStamps ?? {}).length;
+  const totalLandmarks = PASSPORT_LANDMARKS.length;
+  const photoCount = progress.photoQuestsDone?.length ?? 0;
+  const breakfastDone = progress.homestayBreakfastStage === 'delivered' || Boolean(progress.bikeRental?.morningBreakfastDone);
+  const seasonalReward = getObservatorySeasonalReward(progress.season);
+  const obsUnlocked = (progress.seasonalWearablesUnlocked ?? []).includes(seasonalReward.itemId);
+  const cardReady = (progress.cardActive !== false) && ((progress.cardBalance ?? 0) > 0 || (progress.bankBalance ?? 0) > 0);
+
+  return [
+    {
+      id: 'obj_quest',
+      labelTh: activeGuide ? activeGuide.quest.titleTh : 'ภารกิจหลักครบถ้วนแล้ว',
+      detailTh: activeGuide ? `ไปที่ ${activeGuide.targetNameTh} (${ZONES[activeGuide.zone].nameTh})` : 'ออกสำรวจเมืองเวียงเหนือและเก็บสะสมตราประทับต่อได้เลย',
+      done: !activeGuide,
+      progressText: `${progress.completedQuests.length}/${QUESTS.length}`,
+    },
+    {
+      id: 'obj_stamps',
+      labelTh: 'สะสมตราประทับแลนด์มาร์ก',
+      detailTh: stampsCount >= totalLandmarks ? 'เก็บครบทุกแลนด์มาร์กแล้ว!' : 'กดถ่ายรูปหน้าจุดสำคัญทั่วเวียงเหนือเพื่อประทับตรา',
+      done: stampsCount >= totalLandmarks,
+      progressText: `${stampsCount}/${totalLandmarks}`,
+    },
+    {
+      id: 'obj_breakfast',
+      labelTh: 'มื้อเช้าโฮมสเตย์',
+      detailTh: breakfastDone ? 'รับอาหารเช้าเรียบร้อยแล้ว' : 'แวะกาดเช้าซื้อวัตถุดิบแล้วกลับไปรับมื้อเช้าที่โฮมสเตย์',
+      done: breakfastDone,
+      progressText: breakfastDone ? '1/1' : '0/1',
+    },
+    {
+      id: 'obj_observatory',
+      labelTh: `ของลับหอดูดาว (${seasonalReward.seasonLabelTh})`,
+      detailTh: obsUnlocked ? `ได้รับ ${seasonalReward.nameTh} แล้ว` : 'แวะหอดูดาวฝั่งขวาเมืองเก่า ส่องกล้องดูดาวรับไอเทมประจำฤดู',
+      done: obsUnlocked,
+      progressText: obsUnlocked ? '1/1' : '0/1',
+    },
+    {
+      id: 'obj_photos',
+      labelTh: 'ภาพถ่ายมุมพิเศษ',
+      detailTh: photoCount >= 3 ? 'นักถ่ายภาพแห่งเวียงเหนือ!' : 'ถ่ายภาพยามเช้า ฝนซา หรือคืนจันทร์เต็มดวง',
+      done: photoCount >= 3,
+      progressText: `${Math.min(photoCount, 3)}/3`,
+    },
+    {
+      id: 'obj_bank',
+      labelTh: 'เช็กบัญชีธนาคาร & บัตรเดินทาง',
+      detailTh: cardReady ? `เงินฝาก ฿${progress.bankBalance ?? 0} • บัตร ฿${progress.cardBalance ?? 0}` : 'แวะธนาคารเวียงเหนือเพื่อเติมเงินบัตร',
+      done: cardReady,
+      progressText: cardReady ? 'พร้อมใช้' : 'ต้องเติม',
+    },
+  ];
+}
+
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OriginId, StallDef, StallMerchandiseKind, ZoneId } from '../game/types';
 import { NPCS, ORIGINS, STALLS, TRAIN_STATIONS, ZONES } from '../game/worldData';
-import { buildChubbyCharacter, buildPetDog, ChubbyRig, disposeObject3D, DogRig } from './characterBuilder';
+import { attachWarriorArmor, buildChubbyCharacter, buildPetDog, ChubbyRig, disposeObject3D, DogRig } from './characterBuilder';
 import {
   buildBikeBoatRentalShop,
   buildCommunityWeavingHouse,
@@ -10,6 +10,7 @@ import {
   buildFloatingHouse,
   buildFlowerGardenGazebo,
   buildGrandHomestayCafe,
+  buildLannaBankBuilding,
   buildLargeSouvenirShop,
   buildLiveSingerStage,
   buildLongWoodenDiningTable,
@@ -82,7 +83,13 @@ export interface InteractableTarget {
     | 'bike_rental'
     | 'observatory'
     | 'guest_bike'
-    | 'ride_bicycle';
+    | 'ride_bicycle'
+    | 'sit_seat'
+    | 'tea_house'
+    | 'camera_shop'
+    | 'silver_shop'
+    | 'library_books'
+    | 'bank';
   refId?: string;
   mesh?: THREE.Object3D;
 }
@@ -1832,13 +1839,67 @@ export function buildZoneWorld(
       mesh: souvenirHall,
     });
 
+    // Mist Peak Viewpoint Terrace, Prayer Flags & Sit-able Benches (rich atmospheric mountain peak!)
+    const vpStoneMat = new THREE.MeshStandardMaterial({ map: textures.mountainRock, color: 0x64748b, roughness: 0.85 });
+    const vpFloorY = groundHeightAt(0, 2);
+    const vpTerrace = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.35, 6.2), vpStoneMat);
+    vpTerrace.position.set(0, vpFloorY + 0.16, 2);
+    root.add(vpTerrace);
+    const flagColors = [0xfef08a, 0xef4444, 0x3b82f6, 0x22c55e, 0xf97316];
+    for (let i = -3; i <= 3; i++) {
+      const fx = i * 1.45;
+      const flag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 0.45, 0.04),
+        new THREE.MeshBasicMaterial({ color: flagColors[(i + 7) % flagColors.length], side: THREE.DoubleSide }),
+      );
+      flag.position.set(fx, vpFloorY + 3.2 - Math.abs(i) * 0.12, -0.5);
+      root.add(flag);
+    }
+    [-4.8, 4.8].forEach((px) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.6, 8), trunkMat);
+      pole.position.set(px, vpFloorY + 1.8, -0.5);
+      root.add(pole);
+      colliders.push({ x: px, z: -0.5, rx: 0.3, rz: 0.3 });
+    });
+    // Viewpoint wooden benches (truly sit-able!)
+    [-2.4, 2.4].forEach((bx, bi) => {
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.65), new THREE.MeshStandardMaterial({ map: textures.teakWood, roughness: 0.78 }));
+      bench.position.set(bx, vpFloorY + 0.56, 3.2);
+      root.add(bench);
+      interactables.push({
+        id: `mt_vp_bench_${bi}`,
+        labelTh: 'ม้านั่งชมทะเลหมอกยอดดอย',
+        subLabelTh: 'กด [E] นั่งพักชมวิวภูเขาและสายหมอก',
+        x: bx,
+        y: vpFloorY + 0.35,
+        z: 3.2,
+        radius: 2.6,
+        kind: 'sit_seat',
+      });
+    });
+
+    // Layered scenic mountain boulders framing the peak
+    [
+      [-18, 2, 2.2],
+      [20, -4, 2.8],
+      [-22, -10, 2.5],
+      [24, 12, 2.1],
+    ].forEach(([rx, rz, rs]) => {
+      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), vpStoneMat);
+      boulder.scale.set(1.3, 0.8, 1.1);
+      boulder.position.set(rx, groundHeightAt(rx, rz) + rs * 0.4, rz);
+      root.add(boulder);
+      colliders.push({ x: rx, z: rz, rx: rs * 0.9, rz: rs * 0.9 });
+    });
+
     for (let i = 0; i < 16; i++) {
       const tx = -24 + (i % 4) * 14;
       const tz = -12 + Math.floor(i / 4) * 12;
-      if (Math.hypot(tx - hx, tz - hz) < 8 || Math.hypot(tx + 12, tz - 16) < 7) continue;
-      const tree = buildCompositeTree(trunkMat, 0xf9a8d4, 1.15, 0xf472b6);
+      if (Math.hypot(tx - hx, tz - hz) < 8 || Math.hypot(tx + 12, tz - 16) < 7 || Math.hypot(tx, tz - 2) < 8) continue;
+      const tree = buildCompositeTree(trunkMat, i % 3 === 0 ? 0xf9a8d4 : 0x15803d, 1.15, i % 3 === 0 ? 0xf472b6 : 0x22c55e);
       tree.position.set(tx, groundHeightAt(tx, tz), tz);
       root.add(tree);
+      colliders.push({ x: tx, z: tz, rx: 0.65, rz: 0.65 });
     }
   } else if (zoneId === 'village') {
     const paddyMat = new THREE.MeshStandardMaterial({ map: textures.ricePaddy, color: 0xffffff, roughness: 0.78 });
@@ -2053,84 +2114,76 @@ export function buildZoneWorld(
       mesh: siaChaiHouse,
     });
 
-    // ร้านเช่าจักรยาน & เรือ (Bikes 24/7, Boats 06:00-20:00 + 5 Bike Quests!)
-    const rentalShop = buildBikeBoatRentalShop(textures, houseLights);
-    rentalShop.position.set(-10.5, groundHeightAt(-10.5, 8.5), 8.5);
-    root.add(rentalShop);
-    indoorRoofBounds.push({ minX: -14.6, maxX: -6.4, minZ: 5.6, maxZ: 11.4 });
-    colliders.push({ x: -10.5, z: 6.0, rx: 4.0, rz: 0.4 });
-    interactables.push({
-      id: 'village_bike_boat_rental',
-      labelTh: 'ร้านเช่าจักรยาน & เรือพาย (ลุงสมพงษ์)',
-      subLabelTh: 'จักรยาน ๒๔ ชม. • เรือ 06:00–20:00 น. • ภารกิจจักรยาน ๕ แบบ!',
-      x: -10.5,
-      y: groundHeightAt(-10.5, 11.6),
-      z: 11.6,
-      radius: 4.0,
-      kind: 'bike_rental',
-      mesh: rentalShop,
-    });
-
-    // 2 Stray Guest Rental Bikes parked around the map for Bike Retrieval Quest!
+    // Note: Bike & Boat Rental Shop and rideable/guest bicycles have moved into the Homestay Hub!
+    // Village Creek-Side Sit-able Benches (unobstructed scenic view!)
     [
-      { id: 'guest_bike_temple', x: 9.5, z: -20.5, label: 'จักรยานเช่าที่จอดทิ้งไว้วัดเวียงเหนือ' },
-      { id: 'guest_bike_station', x: -7.5, z: 27.0, label: 'จักรยานเช่าที่จอดทิ้งไว้สถานีรถไฟ' },
-    ].forEach((gb) => {
-      const bikeProp = new THREE.Group();
-      const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.25 });
-      [-0.45, 0.45].forEach((wx) => {
-        const w = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 14), tireMat);
-        w.position.set(wx, 0.34, 0);
-        bikeProp.add(w);
-      });
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.09, 0.09), frameMat);
-      bar.position.set(0, 0.66, 0);
-      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-      glow.position.set(0, 1.35, 0);
-      bikeProp.add(bar, glow);
-      bikeProp.position.set(gb.x, groundHeightAt(gb.x, gb.z), gb.z);
-      root.add(bikeProp);
+      { id: 'vl_bench_plaza_l', x: -5.2, z: 16.5, label: 'ม้านั่งไม้สักลานหมู่บ้าน' },
+      { id: 'vl_bench_plaza_r', x: 5.2, z: 16.5, label: 'ม้านั่งไม้สักริมทางวัด' },
+      { id: 'vl_bench_creek', x: -11.5, z: 7.4, label: 'ม้านั่งชมลำธารหมู่บ้าน' },
+    ].forEach((b) => {
+      const bm = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 0.45, 0.62),
+        new THREE.MeshStandardMaterial({ map: textures.teakWood, roughness: 0.78 }),
+      );
+      bm.position.set(b.x, groundHeightAt(b.x, b.z) + 0.24, b.z);
+      root.add(bm);
       interactables.push({
-        id: gb.id,
-        labelTh: gb.label,
-        subLabelTh: 'กด [E] เก็บจักรยานเช่าคืนร้านลุงสมพงษ์!',
-        x: gb.x,
-        y: groundHeightAt(gb.x, gb.z),
-        z: gb.z,
-        radius: 3.0,
-        kind: 'guest_bike',
-        refId: gb.id,
-        mesh: bikeProp,
+        id: b.id,
+        labelTh: b.label,
+        subLabelTh: 'กด [E] นั่งพักชมบรรยากาศล้านนา',
+        x: b.x,
+        y: groundHeightAt(b.x, b.z),
+        z: b.z,
+        radius: 2.4,
+        kind: 'sit_seat',
       });
     });
 
-    // Expanded Community Weaving House at (22, -6) with 6 Interactive Looms
+    // Cozy Compact Community Weaving House at (22, -6) with 2 spacious looms + rich exterior Lanna decor
     const weavingHouse = buildCommunityWeavingHouse(textures, houseLights);
     const weaveBaseY = groundHeightAt(22, -6);
     weavingHouse.position.set(22, weaveBaseY, -6);
     root.add(weavingHouse);
-    indoorRoofBounds.push({ minX: 16.5, maxX: 27.5, minZ: -10.5, maxZ: -1.5 });
-    colliders.push({ x: 22, z: -10.3, rx: 5.5, rz: 0.4 });
+    indoorRoofBounds.push({ minX: 18.0, maxX: 26.0, minZ: -9.2, maxZ: -2.8 });
+    colliders.push({ x: 22, z: -8.9, rx: 3.8, rz: 0.4 });
     [
-      [-3.6, -1.7],
-      [0, -1.7],
-      [3.6, -1.7],
-      [-3.6, 1.5],
-      [0, 1.5],
-      [3.6, 1.5],
+      [-2.0, -0.6],
+      [2.0, -0.6],
     ].forEach(([lx, lz], idx) => {
       interactables.push({
         id: idx === 0 ? 'ws_weave_village' : `ws_weave_village_${idx + 1}`,
         labelTh: `กี่ทอผ้าล้านนา #${idx + 1} (บ้านทอผ้าชุมชน)`,
         subLabelTh: 'นั่งกี่ทอผ้าซิ่นตีนจก เลือกสีย้อมธรรมชาติรับค่าจ้าง',
         x: 22 + lx,
-        y: weaveBaseY + 0.35,
-        z: -6 + lz + 0.8,
-        radius: 2.6,
+        y: weaveBaseY + 0.32,
+        z: -6 + lz + 0.9,
+        radius: 2.5,
         kind: 'workstation_weave',
         mesh: weavingHouse,
       });
+    });
+
+    // ธนาคารเวียงเหนือ (Wiang Nuea Bank) in village plaza at (-24, 15)
+    const villageBank = buildLannaBankBuilding(textures, houseLights);
+    const bankBaseY = groundHeightAt(-24, 15);
+    villageBank.position.set(-24, bankBaseY, 15);
+    root.add(villageBank);
+    indoorRoofBounds.push({ minX: -28.4, maxX: -19.6, minZ: 12.0, maxZ: 18.0 });
+    colliders.push(
+      { x: -24, z: 12.3, rx: 4.3, rz: 0.35 },
+      { x: -28.1, z: 14.9, rx: 0.35, rz: 2.8 },
+      { x: -19.9, z: 14.9, rx: 0.35, rz: 2.8 },
+    );
+    interactables.push({
+      id: 'village_bank',
+      labelTh: 'ธนาคารเวียงเหนือ (ฝาก • ถอน • เติมเงินบัตร)',
+      subLabelTh: 'กด [E] จัดการเงินสด เงินฝาก และยอดบัตรเดินทาง',
+      x: -24,
+      y: bankBaseY + 0.35,
+      z: 18.2,
+      radius: 4.2,
+      kind: 'bank',
+      mesh: villageBank,
     });
 
     // Grand Star-Pulling Raffle Fair Booth at (-16, -21) packed with prizes!
@@ -2265,6 +2318,7 @@ export function buildZoneWorld(
     const villageBodhi = buildSacredBodhiTree(trunkMat, textures);
     villageBodhi.position.set(-18, groundHeightAt(-18, -11), -11);
     root.add(villageBodhi);
+    colliders.push({ x: -18, z: -11, rx: 1.25, rz: 1.25 });
 
     // Butterflies & Roaming Dogs in Village
     butterflies = buildButterflySwarm(isSoftwareGl ? 6 : 12);
@@ -2295,18 +2349,27 @@ export function buildZoneWorld(
     obsSpur.position.set(-14, 0.04, 6);
     root.add(mainAve, obsSpur);
 
-    // Colorful Heritage Shophouses — ALL single-story & 100% ENTERABLE!
-    const shopConfigs: Array<{ title: string; facade: number; awning: number; kind: 'tea' | 'camera' }> = [
-      { title: 'โรงน้ำชาโบราณ', facade: 0xfef3c7, awning: 0x0f766e, kind: 'tea' },
-      { title: 'ร้านกล้องฟิล์มเมืองเก่า', facade: 0xe0f2fe, awning: 0xb45309, kind: 'camera' },
-      { title: 'ร้านเครื่องเงินล้านนา', facade: 0xfce7f3, awning: 0xbe123c, kind: 'tea' },
-      { title: 'ห้องสมุดเวียงเหนือ', facade: 0xdcfce7, awning: 0x1d4ed8, kind: 'camera' },
+    // Distinct Heritage Shophouses — ALL single-story, 100% ENTERABLE & INTERACTIVE!
+    const shopConfigs: Array<{
+      id: string;
+      title: string;
+      facade: number;
+      awning: number;
+      kind: 'tea' | 'camera' | 'silver' | 'library';
+      interactKind: 'tea_house' | 'camera_shop' | 'silver_shop' | 'library_books';
+      subLabel: string;
+    }> = [
+      { id: 'ot_tea', title: 'โรงน้ำชาโบราณ', facade: 0xfef3c7, awning: 0x0f766e, kind: 'tea', interactKind: 'tea_house', subLabel: 'กด [E] รินชาและจิบชาหอมเติมพลังงาน!' },
+      { id: 'ot_camera', title: 'ร้านกล้องฟิล์มเมืองเก่า', facade: 0xe0f2fe, awning: 0x1e3a5f, kind: 'camera', interactKind: 'camera_shop', subLabel: 'กด [E] ชมและเลือกซื้อกล้องฟิล์มสไตล์ญี่ปุ่น' },
+      { id: 'ot_silver', title: 'ร้านเครื่องเงินล้านนา', facade: 0xfce7f3, awning: 0xbe123c, kind: 'silver', interactKind: 'silver_shop', subLabel: 'กด [E] ชมและซื้อเครื่องเงินดุนลายแท้' },
+      { id: 'ot_library', title: 'ห้องสมุดเวียงเหนือ', facade: 0xdcfce7, awning: 0x1d4ed8, kind: 'library', interactKind: 'library_books', subLabel: 'กด [E] เปิดอ่านหนังสือตำนานและประวัติล้านนา' },
     ];
-    for (let row = 0; row < 4; row++) {
+    for (let row = 0; row < 2; row++) {
       [-17, 17].forEach((sx, sideIdx) => {
-        const sz = -10 + row * 10;
+        const sz = -10 + row * 12;
         if (Math.hypot(sx - hx, sz - hz) < 8) return;
-        const cfgItem = shopConfigs[(row + sideIdx) % shopConfigs.length];
+        const cfgIdx = row * 2 + sideIdx;
+        const cfgItem = shopConfigs[cfgIdx % shopConfigs.length];
         const shop = buildEnterableShophouse(
           cfgItem.title,
           cfgItem.facade,
@@ -2319,32 +2382,81 @@ export function buildZoneWorld(
         shop.rotation.y = sideIdx === 0 ? Math.PI / 2 : -Math.PI / 2;
         root.add(shop);
         indoorRoofBounds.push({ minX: sx - 3.6, maxX: sx + 3.6, minZ: sz - 4.2, maxZ: sz + 4.2 });
-        // Solid outer back & side walls (open doorway faces the main avenue!)
         colliders.push(
           { x: sx + (sideIdx === 0 ? -3.45 : 3.45), z: sz, rx: 0.3, rz: 4.1 },
           { x: sx, z: sz - 4.1, rx: 3.6, rz: 0.3 },
           { x: sx, z: sz + 4.1, rx: 3.6, rz: 0.3 },
         );
+        interactables.push({
+          id: cfgItem.id,
+          labelTh: cfgItem.title,
+          subLabelTh: cfgItem.subLabel,
+          x: sx + (sideIdx === 0 ? 1.8 : -1.8),
+          y: 0.24,
+          z: sz,
+          radius: 3.6,
+          kind: cfgItem.interactKind,
+          mesh: shop,
+        });
       });
     }
 
-    // New Landmark: หอดูดาวเวียงเหนือ (Observatory) at (-28, 6)
+    // Sit-able promenade benches along Old Town square
+    [-5.8, 5.8].forEach((bx, bi) => {
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 0.45, 2.2),
+        new THREE.MeshStandardMaterial({ map: textures.teakWood, roughness: 0.78 }),
+      );
+      bench.position.set(bx, 0.24, 10);
+      root.add(bench);
+      interactables.push({
+        id: `ot_bench_${bi}`,
+        labelTh: 'ม้านั่งชมเมืองเก่าและหอดูดาว',
+        subLabelTh: 'กด [E] นั่งพักผ่อนริมถนนสายประวัติศาสตร์',
+        x: bx,
+        y: 0,
+        z: 10,
+        radius: 2.5,
+        kind: 'sit_seat',
+      });
+    });
+
+    // Relocated Side Landmark: หอดูดาวเวียงเหนือ (Observatory) on RIGHT side (28, 4) facing promenade
     const observatory = buildObservatoryBuilding(textures, houseLights);
-    observatory.position.set(-28, 0, 6);
-    observatory.rotation.y = Math.PI / 2; // Open front faces the avenue spur!
+    observatory.position.set(28, 0, 4);
+    observatory.rotation.y = -Math.PI / 2;
     root.add(observatory);
-    indoorRoofBounds.push({ minX: -33.5, maxX: -22.5, minZ: 0.5, maxZ: 11.5 });
-    colliders.push({ x: -33.1, z: 6, rx: 0.5, rz: 4.5 });
+    indoorRoofBounds.push({ minX: 20.5, maxX: 35.5, minZ: -3.5, maxZ: 11.5 });
+    colliders.push({ x: 34.0, z: 4, rx: 0.65, rz: 5.2 });
     interactables.push({
       id: 'oldtown_observatory',
-      labelTh: 'หอดูดาวเวียงเหนือ (ส่องดวงดาว & ดวงจันทร์)',
-      subLabelTh: 'กด [E] ส่องกล้องโทรทรรศน์ชมฟ้าและดวงดาว!',
-      x: -24.5,
-      y: 0.28,
-      z: 6,
-      radius: 4.2,
+      labelTh: 'หอดูดาวเวียงเหนือ (รับของสวมใส่ลับประจำฤดู)',
+      subLabelTh: 'กด [E] ส่องกล้องดูดาว & ปลดล็อกไอเทมสวมใส่ลับประจำฤดู!',
+      x: 22.8,
+      y: 0.58,
+      z: 4,
+      radius: 4.8,
       kind: 'observatory',
       mesh: observatory,
+    });
+
+    // ธนาคารเวียงเหนือ สาขาเวียงเก่า on LEFT side (-28, 4) facing promenade
+    const otBank = buildLannaBankBuilding(textures, houseLights);
+    otBank.position.set(-28, 0, 4);
+    otBank.rotation.y = Math.PI / 2;
+    root.add(otBank);
+    indoorRoofBounds.push({ minX: -31.2, maxX: -24.8, minZ: -0.4, maxZ: 8.4 });
+    colliders.push({ x: -30.8, z: 4, rx: 0.4, rz: 4.2 });
+    interactables.push({
+      id: 'oldtown_bank',
+      labelTh: 'ธนาคารเวียงเหนือ (สาขาเวียงเก่า)',
+      subLabelTh: 'กด [E] ฝาก • ถอน • เติมเงินบัตรเดินทาง',
+      x: -24.4,
+      y: 0.35,
+      z: 4,
+      radius: 4.2,
+      kind: 'bank',
+      mesh: otBank,
     });
 
     // VERY LARGE Grand Walk-in Luxury Shopping Mall (34m x 18m) at (0, -29)
@@ -2399,6 +2511,7 @@ export function buildZoneWorld(
     tower.add(tBase, tShaft, tClock, tSpire);
     tower.position.set(0, 0, -6);
     root.add(tower);
+    colliders.push({ x: 0, z: -6, rx: 2.3, rz: 2.3 });
 
     // Street lamps along Old Town promenade
     [
@@ -2476,17 +2589,42 @@ export function buildZoneWorld(
       }
     }
 
-    // 6 Long Wooden Dining Tables along Center Aisle
-    [-11, -7, -2.5, 2.5, 7, 11].forEach((tz) => {
+    // Festive Morning Market Pennants & Bamboo Produce Crates for authentic local atmosphere
+    const flagCols = [0xf59e0b, 0xef4444, 0xfef08a, 0x22c55e, 0x38bdf8];
+    for (let z = -12; z <= 12; z += 12) {
+      for (let i = -3; i <= 3; i++) {
+        const pennant = new THREE.Mesh(
+          new THREE.ConeGeometry(0.28, 0.55, 3),
+          new THREE.MeshBasicMaterial({ color: flagCols[(i + 7) % flagCols.length], side: THREE.DoubleSide }),
+        );
+        pennant.rotation.x = Math.PI;
+        pennant.position.set(i * 2.1, 4.9, z);
+        root.add(pennant);
+      }
+    }
+    // 6 Long Wooden Dining Tables along Center Aisle — ALL truly sit-able!
+    [-11, -7, -2.5, 2.5, 7, 11].forEach((tz, ti) => {
       const tbl = buildLongWoodenDiningTable(textures, true);
       tbl.position.set(0, 0, tz);
       root.add(tbl);
+      colliders.push({ x: 0, z: tz, rx: 1.5, rz: 0.45 });
+      interactables.push({
+        id: `mm_seat_${ti}`,
+        labelTh: `โต๊ะไม้นั่งกินอาหารกาดเช้า #${ti + 1}`,
+        subLabelTh: 'กด [E] นั่งพักกินหมูปิ้ง-โจ๊กร้อนๆ กลางสายหมอก',
+        x: 0,
+        y: 0,
+        z: tz + 0.85,
+        radius: 2.5,
+        kind: 'sit_seat',
+      });
     });
 
     // Public Restroom at North-West Corner
     const restroom = buildPublicRestroom(textures);
     restroom.position.set(-18, 0, -24);
     root.add(restroom);
+    colliders.push({ x: -18, z: -24, rx: 2.5, rz: 2.1 });
     interactables.push({
       id: 'mm_restroom',
       labelTh: 'ห้องน้ำสาธารณะกาดเช้า',
@@ -2592,21 +2730,42 @@ export function buildZoneWorld(
       root.add(lamp);
     });
 
-    // 4 Long Wooden Dining Tables + 3 Low Bamboo Khantoke Chill-Out Mats along Center Promenade
+    // 4 Long Wooden Dining Tables + 3 Low Bamboo Khantoke Chill-Out Mats — ALL truly sit-able!
     [
       [-4.2, -5],
       [4.2, -5],
       [-4.2, 4],
       [4.2, 4],
-    ].forEach(([tx, tz]) => {
+    ].forEach(([tx, tz], ti) => {
       const tbl = buildLongWoodenDiningTable(textures, true);
       tbl.position.set(tx, 0, tz);
       root.add(tbl);
+      colliders.push({ x: tx, z: tz, rx: 1.4, rz: 0.45 });
+      interactables.push({
+        id: `nm_table_seat_${ti}`,
+        labelTh: `โต๊ะอาหารถนนคนเดิน #${ti + 1}`,
+        subLabelTh: 'กด [E] นั่งทานขันโตกฟังเพลงสด',
+        x: tx,
+        y: 0,
+        z: tz + 0.85,
+        radius: 2.5,
+        kind: 'sit_seat',
+      });
     });
-    [-2.5, 2.5, 7.5].forEach((kz) => {
+    [-2.5, 2.5, 7.5].forEach((kz, ki) => {
       const chill = buildLowKhantokeChillTable(textures);
       chill.position.set(0, 0, kz);
       root.add(chill);
+      interactables.push({
+        id: `nm_khantoke_seat_${ki}`,
+        labelTh: `เสื่อขันโตกนั่งชิลกลางตลาด #${ki + 1}`,
+        subLabelTh: 'กด [E] นั่งพับเพียบชิลๆ ใต้โคมยี่เป็ง',
+        x: 0,
+        y: 0,
+        z: kz + 1.0,
+        radius: 2.5,
+        kind: 'sit_seat',
+      });
     });
 
     // Live Singer & Audition Stage at North End (0, -14)
@@ -2845,7 +3004,133 @@ export function buildZoneWorld(
       },
     );
 
-    // 3 Rideable Bicycles parked right in front of the Homestay! (Pedaling & turning animation in engine!)
+    // === HOMESTAY HUB: Bike Rental Shop + Boat Dock + Rowboats + Integrated Flower Garden ===
+    const rentalShop = buildBikeBoatRentalShop(textures, houseLights);
+    rentalShop.position.set(-10.5, groundHeightAt(-10.5, 20.0), 20.0);
+    root.add(rentalShop);
+    indoorRoofBounds.push({ minX: -14.6, maxX: -6.4, minZ: 17.1, maxZ: 22.9 });
+    colliders.push({ x: -10.5, z: 17.5, rx: 4.0, rz: 0.4 });
+    interactables.push({
+      id: 'homestay_bike_boat_rental',
+      labelTh: 'ร้านเช่าจักรยาน & ท่าเรือพายโฮมสเตย์ (ลุงสมพงษ์)',
+      subLabelTh: 'จักรยาน ๒๔ ชม. • เรือพาย 06:00–20:00 น. • ภารกิจจักรยาน ๕ แบบ!',
+      x: -10.5,
+      y: groundHeightAt(-10.5, 23.0),
+      z: 23.0,
+      radius: 4.2,
+      kind: 'bike_rental',
+      mesh: rentalShop,
+    });
+
+    // Boat Rental Dock & 2 Wooden Rowboats on the Homestay Riverbank
+    const dockMat = new THREE.MeshStandardMaterial({ map: textures.teakWood, roughness: 0.8 });
+    const dock = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.28, 3.8), dockMat);
+    const dy = groundHeightAt(8.5, 2.2) + 0.24;
+    dock.position.set(8.5, dy, 2.2);
+    root.add(dock);
+    [-1.4, 1.4].forEach((bxOff, bi) => {
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, 2.4), new THREE.MeshStandardMaterial({ color: bi === 0 ? 0x92400e : 0x0f766e, roughness: 0.7 }));
+      hull.position.y = 0.16;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.4), dockMat);
+      seat.position.set(0, 0.34, 0);
+      boat.add(hull, seat);
+      boat.position.set(8.5 + bxOff * 1.4, dy - 0.1, 4.4);
+      root.add(boat);
+    });
+    interactables.push({
+      id: 'hs_dock_seat',
+      labelTh: 'ม้านั่งท่าเรือพายโฮมสเตย์',
+      subLabelTh: 'กด [E] นั่งห้อยขาริมน้ำชมเรือพาย',
+      x: 8.5,
+      y: dy,
+      z: 1.4,
+      radius: 2.6,
+      kind: 'sit_seat',
+    });
+
+    // Integrated Flower Garden Beds & Pink Rose Arch right inside the Homestay Grounds!
+    const hsBedColors = [0xec4899, 0xa855f7, 0xfacc15, 0x38bdf8, 0xf43f5e, 0xf97316];
+    [
+      { x: -16, z: -12 },
+      { x: -8, z: -12 },
+      { x: 2, z: 14 },
+      { x: 10, z: 14 },
+    ].forEach((bed, bi) => {
+      const by = groundHeightAt(bed.x, bed.z);
+      const soil = new THREE.Mesh(
+        new THREE.BoxGeometry(5.2, 0.2, 3.8),
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 }),
+      );
+      soil.position.set(bed.x, by + 0.1, bed.z);
+      root.add(soil);
+      const bMat = new THREE.MeshStandardMaterial({ color: hsBedColors[bi % hsBedColors.length], roughness: 0.55 });
+      for (let rx = -1.6; rx <= 1.6; rx += 1.05) {
+        for (let rz = -1.1; rz <= 1.1; rz += 1.1) {
+          const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), bMat);
+          bloom.scale.y = 0.72;
+          bloom.position.set(bed.x + rx, by + 0.36, bed.z + rz);
+          root.add(bloom);
+        }
+      }
+    });
+    const hsRoseArch = new THREE.Mesh(
+      new THREE.TorusGeometry(2.6, 0.26, 10, 22, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.3 }),
+    );
+    hsRoseArch.position.set(6, groundHeightAt(6, 11.2) + 0.2, 11.2);
+    root.add(hsRoseArch);
+
+    // Cafe veranda bench (sit-able!)
+    const cafeBench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.62), dockMat);
+    cafeBench.position.set(-10, groundHeightAt(-10, 14.5) + 0.24, 14.5);
+    root.add(cafeBench);
+    interactables.push({
+      id: 'hs_cafe_bench',
+      labelTh: 'เก้าอี้ไม้หน้าร้านกาแฟโฮมสเตย์',
+      subLabelTh: 'กด [E] นั่งจิบกาแฟชมสวนดอกไม้',
+      x: -10,
+      y: groundHeightAt(-10, 14.5),
+      z: 14.5,
+      radius: 2.5,
+      kind: 'sit_seat',
+    });
+
+    // 2 Stray Guest Rental Bikes placed inside Homestay grounds for easy Bike Retrieval Quest
+    [
+      { id: 'guest_bike_temple', x: 11.5, z: -6.5, label: 'จักรยานเช่าที่จอดทิ้งไว้ริมน้ำพุร้อน' },
+      { id: 'guest_bike_station', x: -5.5, z: 24.5, label: 'จักรยานเช่าที่จอดทิ้งไว้สถานีโฮมสเตย์ริมน้ำ' },
+    ].forEach((gb) => {
+      const bikeProp = new THREE.Group();
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.25 });
+      [-0.45, 0.45].forEach((wx) => {
+        const w = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 14), tireMat);
+        w.position.set(wx, 0.34, 0);
+        bikeProp.add(w);
+      });
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.09, 0.09), frameMat);
+      bar.position.set(0, 0.66, 0);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      glow.position.set(0, 1.35, 0);
+      bikeProp.add(bar, glow);
+      bikeProp.position.set(gb.x, groundHeightAt(gb.x, gb.z), gb.z);
+      root.add(bikeProp);
+      interactables.push({
+        id: gb.id,
+        labelTh: gb.label,
+        subLabelTh: 'กด [E] เก็บจักรยานเช่าคืนร้านลุงสมพงษ์!',
+        x: gb.x,
+        y: groundHeightAt(gb.x, gb.z),
+        z: gb.z,
+        radius: 3.0,
+        kind: 'guest_bike',
+        refId: gb.id,
+        mesh: bikeProp,
+      });
+    });
+
+    // 3 Rideable Bicycles parked right in front of the Homestay!
     [
       { id: 'hs_bike_1', color: '#0284c7', label: 'จักรยานฟ้าโฮมสเตย์', x: -3.2, z: 12.2 },
       { id: 'hs_bike_2', color: '#ec4899', label: 'จักรยานชมพูโฮมสเตย์', x: -1.4, z: 12.2 },
@@ -2859,7 +3144,7 @@ export function buildZoneWorld(
       interactables.push({
         id: b.id,
         labelTh: `🚲 ${b.label} (กดขึ้นปั่น!)`,
-        subLabelTh: 'ปั่นไปกาดเช้าซื้ออาหารเช้า หรือปั่นชมทุ่งดอกไม้และน้ำตก!',
+        subLabelTh: 'ปั่นชมสวนดอกไม้ ริมน้ำ หรือไปตลาดกาดเช้า!',
         x: b.x,
         y: by,
         z: b.z,
@@ -2995,19 +3280,22 @@ export function buildZoneWorld(
         : groundHeightAt(npc.x, npc.z);
     const rig = buildChubbyCharacter(
       {
-        hairStyleId: npc.isMonk ? 'hair_bob_cute' : 'hair_bun_lanna',
+        hairStyleId: npc.isMonk ? 'hair_bob_cute' : npc.id === 'npc_ancient_guardian' ? 'hair_spiky_explorer' : 'hair_bun_lanna',
         hairColor: npc.isMonk ? '#451a03' : '#292524',
         topId: npc.isRecruiter ? 'top_shirt' : 'top_lanna_silk',
         topColor: npc.outfitColor,
-        bottomId: 'bottom_sinh_gold',
+        bottomId: npc.id === 'npc_ancient_guardian' ? 'bottom_morhom_pants' : 'bottom_sinh_gold',
         bottomColor: npc.sinhColor,
-        shoesAccId: npc.isRecruiter ? 'acc_glasses' : 'acc_sandals_straw',
+        shoesAccId: npc.isRecruiter ? 'acc_glasses' : npc.id === 'npc_ancient_guardian' ? 'acc_boots_silver' : 'acc_sandals_straw',
         shoesAccColor: '#78350f',
         skinTone: '#eec39a',
       },
       npc.id === 'npc_ancient_guardian' ? 'sword' : npc.isMonk ? 'incense' : 'none',
       textures.contactShadow,
     );
+    if (npc.id === 'npc_ancient_guardian') {
+      attachWarriorArmor(rig);
+    }
     rig.root.position.set(npc.x, ny, npc.z);
     root.add(rig.root);
     npcRigs.push({ id: npc.id, rig, baseX: npc.x, baseZ: npc.z });

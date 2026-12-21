@@ -328,19 +328,19 @@ export const ZONES: Record<ZoneId, ZoneConfig> = {
 
 // Sorted strictly cheapest -> highest wage (basePay ascending!)
 export const CAREERS: CareerDef[] = [
-  { id: 'livestock_pond', nameTh: 'คนเลี้ยงไก่พื้นเมืองและบ่อปลา', roleDescTh: 'ดูแลไก่พื้นเมืองและจับปลาในบ่อหมู่บ้าน', basePay: 195, zoneHint: 'village', miniGameId: 'temple_fair', badgeIcon: '🐟' },
-  { id: 'farmer_terrace', nameTh: 'เกษตรกรทำนาและสวนผลไม้', roleDescTh: 'เก็บเกี่ยวข้าว ไร่สตรอว์เบอร์รี และสวนส้มดอย', basePay: 200, zoneHint: 'mountain', miniGameId: 'brew_herbs', badgeIcon: '🍓' },
-  { id: 'market_vendor', nameTh: 'พ่อค้า/แม่ค้ากาดเช้า-ถนนคนเดิน', roleDescTh: 'เปิดแผงขายอาหารและของฝากประจำตลาด', basePay: 210, zoneHint: 'night_market', miniGameId: 'cook_nam_prik', badgeIcon: '🏮' },
-  { id: 'chef_lanna', nameTh: 'พ่อครัว/แม่ครัวอาหารเหนือ', roleDescTh: 'ตำน้ำพริกและปรุงสำรับขันโตกพื้นเมือง', basePay: 220, zoneHint: 'village', miniGameId: 'cook_nam_prik', badgeIcon: '🍲' },
-  { id: 'musician_parttime', nameTh: 'นักดนตรีสะล้อ-ซึงอาสา', roleDescTh: 'บรรเลงเพลงพื้นเมืองงานปอยและถนนคนเดิน', basePay: 230, zoneHint: 'night_market', miniGameId: 'rhythm_salo_sueng', badgeIcon: '🎵' },
-  { id: 'barista_doi', nameTh: 'บาริสต้าและนักคั่วกาแฟดอย', roleDescTh: 'คั่วเมล็ดอาราบิก้าและดริปกาแฟหอมกรุ่น', basePay: 240, zoneHint: 'homestay', miniGameId: 'arrange_khantoke', badgeIcon: '☕' },
-  { id: 'radio_repair', nameTh: 'ช่างซ่อมวิทยุโบราณเมืองเก่า', roleDescTh: 'กู้คืนเครื่องรับวิทยุชุมชนและตู้เซฟเก่าในเมือง', basePay: 245, zoneHint: 'oldtown', miniGameId: 'repair_radio', badgeIcon: '📻' },
-  { id: 'artist_silver', nameTh: 'ศิลปินวาดโปสการ์ดและเครื่องเงิน', roleDescTh: 'สร้างสรรค์ภาพวิวภาคเหนือและสลักเครื่องเงิน', basePay: 250, zoneHint: 'morning_market', miniGameId: 'rhythm_salo_sueng', badgeIcon: '🎨' },
-  { id: 'elephant_guide', nameTh: 'ควาญช้างและมัคคุเทศก์ปางช้าง', roleDescTh: 'พาชมปางช้างอย่างอ่อนโยนและเล่าประวัติล้านนา', basePay: 255, zoneHint: 'village', miniGameId: 'rhythm_salo_sueng', badgeIcon: '🐘' },
-  { id: 'weaver_master', nameTh: 'สล่าช่างทอผ้าตีนจก', roleDescTh: 'ทอผ้าซิ่นตีนจกและตุงมงคลบนกี่กระตุก', basePay: 260, zoneHint: 'village', miniGameId: 'weave_lanna', badgeIcon: '🧵' },
-  { id: 'homestay_host', nameTh: 'เจ้าของโฮมสเตย์กลางหุบเขา', roleDescTh: 'ต้อนรับนักท่องเที่ยวหน้าหนาวและดูแลบ่อน้ำพุร้อน', basePay: 270, zoneHint: 'homestay', miniGameId: 'arrange_khantoke', badgeIcon: '🏡' },
-  { id: 'herbal_doctor', nameTh: 'หมอยาสมุนไพรพื้นบ้าน', roleDescTh: 'ปรุงโอสถทิพย์จากสมุนไพรหายากบนดอย', basePay: 280, zoneHint: 'mountain', miniGameId: 'brew_herbs', badgeIcon: '🌿' },
-  { id: 'treasure_explorer', nameTh: 'นักสำรวจและล่าสมบัติลี้ลับ', roleDescTh: 'ไขปริศนาถ้ำ น้ำตก และศาลโบราณทั่วเวียงเหนือ', basePay: 320, zoneHint: 'waterfall', miniGameId: 'crack_safe', badgeIcon: '🧭' },
+  { id: 'livestock_pond', nameTh: 'คนเลี้ยงไก่พื้นเมืองและบ่อปลา', roleDescTh: 'ดูแลไก่พื้นเมืองและจับปลาในบ่อหมู่บ้าน', basePay: 195, zoneHint: 'village', miniGameId: 'temple_fair', badgeIcon: '🐟', openHour: 6, closeHour: 17, shiftLabelTh: 'กะกลางวัน', shiftWindowTh: '06:00–17:00 น.' },
+  { id: 'farmer_terrace', nameTh: 'เกษตรกรทำนาและสวนผลไม้', roleDescTh: 'เก็บเกี่ยวข้าว ไร่สตรอว์เบอร์รี และสวนส้มดอย', basePay: 200, zoneHint: 'mountain', miniGameId: 'brew_herbs', badgeIcon: '🍓', openHour: 6, closeHour: 18, shiftLabelTh: 'กะเช้า-เย็น', shiftWindowTh: '06:00–18:00 น.' },
+  { id: 'market_vendor', nameTh: 'พ่อค้า/แม่ค้ากาดเช้า-ถนนคนเดิน', roleDescTh: 'เปิดแผงขายอาหารและของฝากประจำตลาด', basePay: 210, zoneHint: 'night_market', miniGameId: 'cook_nam_prik', badgeIcon: '🏮', openHour: 15, closeHour: 22, shiftLabelTh: 'กะเย็น-ค่ำ', shiftWindowTh: '15:00–22:00 น.' },
+  { id: 'chef_lanna', nameTh: 'พ่อครัว/แม่ครัวอาหารเหนือ', roleDescTh: 'ตำน้ำพริกและปรุงสำรับขันโตกพื้นเมือง', basePay: 220, zoneHint: 'village', miniGameId: 'cook_nam_prik', badgeIcon: '🍲', openHour: 7, closeHour: 20, shiftLabelTh: 'กะเช้า-ค่ำ', shiftWindowTh: '07:00–20:00 น.' },
+  { id: 'musician_parttime', nameTh: 'นักดนตรีสะล้อ-ซึงอาสา', roleDescTh: 'บรรเลงเพลงพื้นเมืองงานปอยและถนนคนเดิน', basePay: 230, zoneHint: 'night_market', miniGameId: 'rhythm_salo_sueng', badgeIcon: '🎵', openHour: 16, closeHour: 23, shiftLabelTh: 'กะค่ำคืน', shiftWindowTh: '16:00–23:00 น.' },
+  { id: 'barista_doi', nameTh: 'บาริสต้าและนักคั่วกาแฟดอย', roleDescTh: 'คั่วเมล็ดอาราบิก้าและดริปกาแฟหอมกรุ่น', basePay: 240, zoneHint: 'homestay', miniGameId: 'arrange_khantoke', badgeIcon: '☕', openHour: 7, closeHour: 19, shiftLabelTh: 'กะคาเฟ่', shiftWindowTh: '07:00–19:00 น.' },
+  { id: 'radio_repair', nameTh: 'ช่างซ่อมวิทยุโบราณเมืองเก่า', roleDescTh: 'กู้คืนเครื่องรับวิทยุชุมชนและตู้เซฟเก่าในเมือง', basePay: 245, zoneHint: 'oldtown', miniGameId: 'repair_radio', badgeIcon: '📻', openHour: 9, closeHour: 20, shiftLabelTh: 'กะกลางวัน', shiftWindowTh: '09:00–20:00 น.' },
+  { id: 'artist_silver', nameTh: 'ศิลปินวาดโปสการ์ดและเครื่องเงิน', roleDescTh: 'สร้างสรรค์ภาพวิวภาคเหนือและสลักเครื่องเงิน', basePay: 250, zoneHint: 'morning_market', miniGameId: 'rhythm_salo_sueng', badgeIcon: '🎨', openHour: 4, closeHour: 12, shiftLabelTh: 'กะเช้าตรู่', shiftWindowTh: '04:00–12:00 น.' },
+  { id: 'elephant_guide', nameTh: 'ควาญช้างและมัคคุเทศก์ปางช้าง', roleDescTh: 'พาชมปางช้างอย่างอ่อนโยนและเล่าประวัติล้านนา', basePay: 255, zoneHint: 'village', miniGameId: 'rhythm_salo_sueng', badgeIcon: '🐘', openHour: 8, closeHour: 17, shiftLabelTh: 'กะกลางวัน', shiftWindowTh: '08:00–17:00 น.' },
+  { id: 'weaver_master', nameTh: 'สล่าช่างทอผ้าตีนจก', roleDescTh: 'ทอผ้าซิ่นตีนจกและตุงมงคลบนกี่กระตุก', basePay: 260, zoneHint: 'village', miniGameId: 'weave_lanna', badgeIcon: '🧵', openHour: 8, closeHour: 18, shiftLabelTh: 'กะกลางวัน', shiftWindowTh: '08:00–18:00 น.' },
+  { id: 'homestay_host', nameTh: 'เจ้าของโฮมสเตย์กลางหุบเขา', roleDescTh: 'ต้อนรับนักท่องเที่ยวหน้าหนาวและดูแลบ่อน้ำพุร้อน', basePay: 270, zoneHint: 'homestay', miniGameId: 'arrange_khantoke', badgeIcon: '🏡', openHour: 0, closeHour: 24, shiftLabelTh: 'เปิดตลอดวัน', shiftWindowTh: '00:00–24:00 น.' },
+  { id: 'herbal_doctor', nameTh: 'หมอยาสมุนไพรพื้นบ้าน', roleDescTh: 'ปรุงโอสถทิพย์จากสมุนไพรหายากบนดอย', basePay: 280, zoneHint: 'mountain', miniGameId: 'brew_herbs', badgeIcon: '🌿', openHour: 7, closeHour: 19, shiftLabelTh: 'กะกลางวัน', shiftWindowTh: '07:00–19:00 น.' },
+  { id: 'treasure_explorer', nameTh: 'นักสำรวจและล่าสมบัติลี้ลับ', roleDescTh: 'ไขปริศนาถ้ำ น้ำตก และศาลโบราณทั่วเวียงเหนือ', basePay: 320, zoneHint: 'waterfall', miniGameId: 'crack_safe', badgeIcon: '🧭', openHour: 20, closeHour: 4, shiftLabelTh: 'กะดึกพิเศษ', shiftWindowTh: '20:00–04:00 น.' },
 ];
 
 export const STALLS: StallDef[] = [
@@ -639,12 +639,12 @@ export const LORE_ENTRIES: LoreEntry[] = [
   { id: 'lore_season_yipeng', titleTh: 'ยี่เป็งและเทศน์ตั้งธรรมหลวง', storyTh: 'ค่ำคืนเพ็ญเดือนยี่ที่ท้องฟ้าสว่างไสวด้วยโคมลอยนับพันดวง พร้อมเสียงสวดมนต์ตั้งธรรมหลวงอันสงบเย็น', zone: 'seasonal' },
 ];
 
-// Connected Northern Lanna Railway Network — 1 Station in EVERY Zone!
+// Simplified Northern Lanna Railway Network — 3 Clean Travel Hub Names!
 export const TRAIN_STATIONS: Record<ZoneId, TrainStationDef> = {
   village: {
     zoneId: 'village',
-    stationNameTh: 'สถานีรถไฟเวียงเหนือ (ศูนย์กลาง)',
-    shortNameTh: 'เวียงเหนือ',
+    stationNameTh: 'สถานีเวียงเก่า',
+    shortNameTh: 'เวียงเก่า',
     platformX: 0,
     platformZ: 31,
     trackAxis: 'x',
@@ -652,110 +652,335 @@ export const TRAIN_STATIONS: Record<ZoneId, TrainStationDef> = {
     rotY: Math.PI,
     lineColorHex: '#dc2626',
     fareBaht: 0,
-    descriptionTh: 'ชุมทางหลักเชื่อมทุกเมืองในเวียงเหนือ • มีขบวนรถไฟวิ่งไปน้ำตก ดอยศักดิ์สิทธิ์ เมืองเก่า ตลาด และโฮมสเตย์',
-  },
-  waterfall: {
-    zoneId: 'waterfall',
-    stationNameTh: 'สถานีรถไฟน้ำตกผาหลวง',
-    shortNameTh: 'น้ำตกผาหลวง',
-    platformX: 11.5,
-    platformZ: 28,
-    trackAxis: 'x',
-    trackOffset: 32.5,
-    rotY: Math.PI,
-    lineColorHex: '#0284c7',
-    fareBaht: 25,
-    descriptionTh: 'ป้ายหยุดรถไฟริมทางเข้าน้ำตกผาหลวง เดินต่อเพียงไม่กี่ก้าวถึงสะพานไม้และลำธารใส (ปิดเดินรถเมื่อฝนตก)',
-  },
-  mountain: {
-    zoneId: 'mountain',
-    stationNameTh: 'สถานีรถไฟดอยศักดิ์สิทธิ์',
-    shortNameTh: 'ดอยศักดิ์สิทธิ์',
-    platformX: 6,
-    platformZ: 30,
-    trackAxis: 'x',
-    trackOffset: 34.5,
-    rotY: Math.PI,
-    lineColorHex: '#059669',
-    fareBaht: 35,
-    descriptionTh: 'สถานีบนลาดเขาใกล้ร้านของฝากใหญ่ ทางขึ้นวัดพระธาตุยอดดอยและถ้ำผาคำ (ปิดเดินรถเมื่อฝนตก)',
+    descriptionTh: 'ชุมทางเมืองเก่าและหมู่บ้านล้านนา เชื่อมวัดพื้นทอง ตึกแถวเก่า และห้างหรูเวียงเหนือ',
   },
   oldtown: {
     zoneId: 'oldtown',
-    stationNameTh: 'สถานีรถไฟเมืองเก่า-พลาซ่า',
-    shortNameTh: 'เมืองเก่า',
+    stationNameTh: 'สถานีเวียงเก่า',
+    shortNameTh: 'เวียงเก่า',
     platformX: 0,
     platformZ: 31,
     trackAxis: 'x',
     trackOffset: 35.5,
     rotY: Math.PI,
-    lineColorHex: '#7c3aed',
-    fareBaht: 20,
-    descriptionTh: 'สถานีใกล้หอนาฬิกา ตึกแถวเก่า และห้างหรูเวียงเหนือพลาซ่า',
-  },
-  morning_market: {
-    zoneId: 'morning_market',
-    stationNameTh: 'สถานีรถไฟกาดเช้ากลางหมอก',
-    shortNameTh: 'กาดเช้า',
-    platformX: 0,
-    platformZ: 30,
-    trackAxis: 'x',
-    trackOffset: 34.5,
-    rotY: Math.PI,
-    lineColorHex: '#ea580c',
+    lineColorHex: '#dc2626',
     fareBaht: 15,
-    descriptionTh: 'สถานีส่งผู้โดยสารยามเช้าระหว่าง 04:00–08:30 น. ถึงหน้าตลาดกาดเช้า',
-  },
-  night_market: {
-    zoneId: 'night_market',
-    stationNameTh: 'สถานีรถไฟถนนคนเดิน',
-    shortNameTh: 'ถนนคนเดิน',
-    platformX: 0,
-    platformZ: 31,
-    trackAxis: 'x',
-    trackOffset: 35.5,
-    rotY: Math.PI,
-    lineColorHex: '#db2777',
-    fareBaht: 20,
-    descriptionTh: 'สถานีไฟโคมยี่เป็งเปิดรับส่งนักท่องเที่ยว 15:00–21:30 น. ตรงสู่เวทีดนตรีสด',
+    descriptionTh: 'จุดจอดฝั่งย่านตึกแถวเก่า ห้องสมุด โรงน้ำชา ร้านกล้องฟิล์ม หอดูดาว และห้างหรู',
   },
   homestay: {
     zoneId: 'homestay',
-    stationNameTh: 'สถานีรถไฟหุบเขาโฮมสเตย์',
-    shortNameTh: 'โฮมสเตย์',
+    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
+    shortNameTh: 'โฮมสเตย์ริมน้ำ',
     platformX: 0,
     platformZ: 29,
     trackAxis: 'x',
     trackOffset: 33.5,
     rotY: Math.PI,
     lineColorHex: '#0d9488',
-    fareBaht: 30,
-    descriptionTh: 'สถานีพักผ่อนกลางหุบเขา ใกล้คาเฟ่ใหญ่ กระท่อมไม้ และบ่อน้ำพุร้อนธรรมชาติ',
+    fareBaht: 20,
+    descriptionTh: 'ชุมทางโฮมสเตย์ริมน้ำ ใกล้ร้านเช่าจักรยาน-เรือพาย สวนดอกไม้ และบ่อน้ำพุร้อน',
   },
-  flower_garden: {
-    zoneId: 'flower_garden',
-    stationNameTh: 'สถานีรถไฟสวนดอกไม้เวียงเหนือ',
-    shortNameTh: 'สวนดอกไม้',
+  morning_market: {
+    zoneId: 'morning_market',
+    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
+    shortNameTh: 'โฮมสเตย์ริมน้ำ',
     platformX: 0,
     platformZ: 30,
     trackAxis: 'x',
     trackOffset: 34.5,
     rotY: Math.PI,
-    lineColorHex: '#ec4899',
+    lineColorHex: '#0d9488',
+    fareBaht: 15,
+    descriptionTh: 'จุดจอดสายกาดเช้ากลางหมอก (04:00–08:30 น.) ข้างลำน้ำและเรือนแพ',
+  },
+  night_market: {
+    zoneId: 'night_market',
+    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
+    shortNameTh: 'โฮมสเตย์ริมน้ำ',
+    platformX: 0,
+    platformZ: 31,
+    trackAxis: 'x',
+    trackOffset: 35.5,
+    rotY: Math.PI,
+    lineColorHex: '#0d9488',
     fareBaht: 20,
-    descriptionTh: 'สถานีหน้าทุ่งคอสมอสและลาเวนเดอร์ เดินเข้าซุ้มกุหลาบและศาลาเช็กอินได้ทันที',
+    descriptionTh: 'จุดจอดสายถนนคนเดินยามค่ำ (15:00–21:30 น.) โคมยี่เป็งและเวทีดนตรีสด',
+  },
+  mountain: {
+    zoneId: 'mountain',
+    stationNameTh: 'สถานีดอยหมอก',
+    shortNameTh: 'ดอยหมอก',
+    platformX: 6,
+    platformZ: 30,
+    trackAxis: 'x',
+    trackOffset: 34.5,
+    rotY: Math.PI,
+    lineColorHex: '#059669',
+    fareBaht: 30,
+    descriptionTh: 'สถานีบนยอดดอยทะเลหมอก ใกล้วัดยอดดอย ถ้ำผาคำ และลานขุนศึกคำรณ (ปิดเมื่อฝนตก)',
+  },
+  waterfall: {
+    zoneId: 'waterfall',
+    stationNameTh: 'สถานีดอยหมอก',
+    shortNameTh: 'ดอยหมอก',
+    platformX: 11.5,
+    platformZ: 28,
+    trackAxis: 'x',
+    trackOffset: 32.5,
+    rotY: Math.PI,
+    lineColorHex: '#059669',
+    fareBaht: 25,
+    descriptionTh: 'จุดจอดทางเข้าน้ำตกผาหลวง ๓ ชั้นและสะพานไม้ชมปลา (ปิดเมื่อฝนตก)',
+  },
+  flower_garden: {
+    zoneId: 'flower_garden',
+    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
+    shortNameTh: 'โฮมสเตย์ริมน้ำ',
+    platformX: 0,
+    platformZ: 30,
+    trackAxis: 'x',
+    trackOffset: 34.5,
+    rotY: Math.PI,
+    lineColorHex: '#0d9488',
+    fareBaht: 20,
+    descriptionTh: 'จุดจอดฝั่งสวนดอกไม้เมืองหนาว เชื่อมตรงสู่โฮมสเตย์กลางหุบเขา',
   },
 };
 
+export const MAIN_TRAIN_HUBS: Array<{
+  hubId: 'hub_oldtown' | 'hub_riverside' | 'hub_mistpeak';
+  stationNameTh: string;
+  subtitleTh: string;
+  accentHex: string;
+  primaryZone: ZoneId;
+  servedZones: ZoneId[];
+}> = [
+  {
+    hubId: 'hub_oldtown',
+    stationNameTh: 'สถานีเวียงเก่า',
+    subtitleTh: 'หมู่บ้าน • วัดพื้นทอง • ตึกแถวเก่า • หอดูดาว • ห้างหรู',
+    accentHex: '#dc2626',
+    primaryZone: 'village',
+    servedZones: ['village', 'oldtown'],
+  },
+  {
+    hubId: 'hub_riverside',
+    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
+    subtitleTh: 'โฮมสเตย์ • เช่าจักรยาน/เรือ • สวนดอกไม้ • กาดเช้า • ถนนคนเดิน',
+    accentHex: '#0d9488',
+    primaryZone: 'homestay',
+    servedZones: ['homestay', 'morning_market', 'night_market', 'flower_garden'],
+  },
+  {
+    hubId: 'hub_mistpeak',
+    stationNameTh: 'สถานีดอยหมอก',
+    subtitleTh: 'ดอยศักดิ์สิทธิ์ • วัดยอดดอย • ถ้ำผาคำ • น้ำตกผาหลวง',
+    accentHex: '#059669',
+    primaryZone: 'mountain',
+    servedZones: ['mountain', 'waterfall'],
+  },
+];
+
 export const TRAIN_ROUTE_ORDER: ZoneId[] = [
   'village',
-  'morning_market',
-  'oldtown',
-  'flower_garden',
-  'night_market',
   'homestay',
-  'waterfall',
   'mountain',
+];
+
+export const CHECKIN_PRESETS: Array<{
+  id: string;
+  nameTh: string;
+  taglineTh: string;
+  badgeIcon: string;
+  origin: OriginId;
+  accentHex: string;
+  careerId: string;
+  wardrobe: WardrobeSelection;
+}> = [
+  {
+    id: 'preset_photo_kid',
+    nameTh: 'เด็กดอยสายถ่ายรูป',
+    taglineTh: 'กล้องฟิล์มคู่ใจ ชอบทะเลหมอกกับแสงเช้าบนยอดดอย',
+    badgeIcon: '📷',
+    origin: 'usa',
+    accentHex: '#d97706',
+    careerId: 'artist_silver',
+    wardrobe: {
+      hairStyleId: 'hair_wolf_cut',
+      hairColor: '#2d1e14',
+      topId: 'top_hoodie_doi',
+      topColor: '#d97706',
+      bottomId: 'bottom_cargo_trek',
+      bottomColor: '#4b5320',
+      shoesAccId: 'acc_glasses',
+      shoesAccColor: '#1f2937',
+      skinTone: '#f1c27d',
+    },
+  },
+  {
+    id: 'preset_cafe_city',
+    nameTh: 'คนเมืองสายคาเฟ่',
+    taglineTh: 'ชิลๆ ร้านกาแฟดริป เดินช็อปปิ้งย่านเมืองเก่า',
+    badgeIcon: '☕',
+    origin: 'singapore',
+    accentHex: '#be185d',
+    careerId: 'barista_doi',
+    wardrobe: {
+      hairStyleId: 'hair_messy_bun',
+      hairColor: '#4a2b18',
+      topId: 'top_sweater',
+      topColor: '#be185d',
+      bottomId: 'bottom_jeans',
+      bottomColor: '#1d4ed8',
+      shoesAccId: 'acc_scarf',
+      shoesAccColor: '#be123c',
+      skinTone: '#f7d5ba',
+    },
+  },
+  {
+    id: 'preset_adventure',
+    nameTh: 'นักเดินทางสายลุย',
+    taglineTh: 'พร้อมบุกน้ำตกผาหลวง ขึ้นดอยศักดิ์สิทธิ์ และล่าสมบัติ',
+    badgeIcon: '🧭',
+    origin: 'canada',
+    accentHex: '#166534',
+    careerId: 'herbal_doctor',
+    wardrobe: {
+      hairStyleId: 'hair_spiky_explorer',
+      hairColor: '#1c1917',
+      topId: 'top_hilltribe_vest',
+      topColor: '#166534',
+      bottomId: 'bottom_morhom_pants',
+      bottomColor: '#1e3a5f',
+      shoesAccId: 'acc_boots_silver',
+      shoesAccColor: '#5c4033',
+      skinTone: '#eec39a',
+    },
+  },
+  {
+    id: 'preset_riverside',
+    nameTh: 'สายชิลริมน้ำ',
+    taglineTh: 'ปั่นจักรยาน พายเรือชมสวนดอกไม้ และเดินกาดเช้า',
+    badgeIcon: '🌿',
+    origin: 'southern_thai',
+    accentHex: '#0d9488',
+    careerId: 'homestay_host',
+    wardrobe: {
+      hairStyleId: 'hair_bun_lanna',
+      hairColor: '#241914',
+      topId: 'top_morhom',
+      topColor: '#0f766e',
+      bottomId: 'bottom_sinh_indigo',
+      bottomColor: '#2563eb',
+      shoesAccId: 'acc_hat_straw',
+      shoesAccColor: '#eab308',
+      skinTone: '#f5d0b5',
+    },
+  },
+];
+
+export const DAILY_MOOD_PALETTES: Array<{
+  id: string;
+  nameTh: string;
+  topColor: string;
+  bottomColor: string;
+  shoesAccColor: string;
+  swatchHexes: [string, string, string];
+}> = [
+  { id: 'mood_lanna_gold', nameTh: 'ทองล้านนา', topColor: '#b83b3b', bottomColor: '#8b1e24', shoesAccColor: '#d97706', swatchHexes: ['#b83b3b', '#8b1e24', '#d97706'] },
+  { id: 'mood_indigo_mist', nameTh: 'ครามทะเลหมอก', topColor: '#1e3a5f', bottomColor: '#2563eb', shoesAccColor: '#94a3b8', swatchHexes: ['#1e3a5f', '#2563eb', '#94a3b8'] },
+  { id: 'mood_tea_garden', nameTh: 'เขียวไร่ชา', topColor: '#166534', bottomColor: '#4b5320', shoesAccColor: '#ca8a04', swatchHexes: ['#166534', '#4b5320', '#ca8a04'] },
+  { id: 'mood_morning_coffee', nameTh: 'กาแฟยามเช้า', topColor: '#5c4033', bottomColor: '#a16207', shoesAccColor: '#f59e0b', swatchHexes: ['#5c4033', '#a16207', '#f59e0b'] },
+  { id: 'mood_sakura_doi', nameTh: 'ชมพูภูพิงค์', topColor: '#be185d', bottomColor: '#334155', shoesAccColor: '#f472b6', swatchHexes: ['#be185d', '#334155', '#f472b6'] },
+];
+
+export const HISTORIC_BOOKS: Array<{
+  id: string;
+  titleTh: string;
+  authorTh: string;
+  colorHex: string;
+  pagesTh: string[];
+}> = [
+  {
+    id: 'book_lanna_origin',
+    titleTh: 'ตำนานสร้างเวียงเหนือ',
+    authorTh: 'พญาครูคำแสน',
+    colorHex: '#92400e',
+    pagesTh: [
+      'กาลครั้งหนึ่งนานมาแล้ว ชาวล้านนาเลือกตั้งเวียงเหนืออยู่ระหว่างขุนเขาและสายน้ำปิง เพราะหมอกยามเช้าช่วยหล่อเลี้ยงต้นข้าวและไร่ชาตลอดปี',
+      'จุดเด่นของเมืองคือเรือนไม้สักยกพื้น เสียงสะล้อซึงยามค่ำ และแสงโคมยี่เป็งที่เชื่อมโยงหัวใจของผู้คนเข้าไว้ด้วยกัน',
+    ],
+  },
+  {
+    id: 'book_observatory_stars',
+    titleTh: 'คัมภีร์ดวงดาวและฤดูกาล',
+    authorTh: 'นักดาราศาสตร์เมืองเก่า',
+    colorHex: '#1e3a8a',
+    pagesTh: [
+      'เมื่อท้องฟ้าแจ่มใสในคืนจันทร์เพ็ญ หอดูดาวเวียงเหนือจะมองเห็นทางช้างเผือกพาดผ่านยอดดอยศักดิ์สิทธิ์อย่างชัดเจน',
+      'ในแต่ละฤดูกาล — ฤดูร้อน ฤดูฝน และฤดูหนาว — ผู้มาเยือนหอดูดาวจะได้รับเครื่องรางสวมใส่ลับประจำฤดูที่หาซื้อที่ไหนไม่ได้',
+    ],
+  },
+  {
+    id: 'book_tea_art',
+    titleTh: 'ศิลปะการชงชาอู่หลงดอย',
+    authorTh: 'ปรมาจารย์โรงน้ำชา',
+    colorHex: '#166534',
+    pagesTh: [
+      'ชาอู่หลงยอดดอยเก็บในยามเช้าตรู่ที่หยดน้ำค้างยังเกาะใบ เมื่อชงด้วยน้ำร้อนจัดและรินใส่ถ้วยดินเผา จะได้กลิ่นหอมดอกไม้อ่อนๆ',
+      'แวะลองรินชาด้วยตัวเองที่โรงน้ำชาโบราณในเมืองเก่า เพื่อเติมพลังงานและความสงบในใจก่อนออกเดินทางต่อ',
+    ],
+  },
+  {
+    id: 'book_silver_craft',
+    titleTh: 'ลายสลักเครื่องเงินล้านนา',
+    authorTh: 'สล่าเงินบ้านวัวลาย',
+    colorHex: '#475569',
+    pagesTh: [
+      'ช่างเงินล้านนาใช้ฆ้อนเล็กๆ ดุนลายดอกพิกุล ช้าง และเกลียวคลื่นบนแผ่นเงินบริสุทธิ์ทีละจังหวะด้วยความอดทน',
+      'เครื่องเงินแต่ละชิ้นในร้านเมืองเก่าจึงเปรียบเสมือนงานศิลปะที่ส่งต่อพลังใจให้ผู้สวมใส่และเก็บรักษา',
+    ],
+  },
+];
+
+export const TEA_MENU_ITEMS: Array<{
+  id: string;
+  nameTh: string;
+  price: number;
+  energyRestore: number;
+  colorHex: string;
+  descTh: string;
+}> = [
+  { id: 'tea_oolong', nameTh: 'ชาอู่หลงก้านอ่อนดอยแม่สลอง', price: 45, energyRestore: 38, colorHex: '#b45309', descTh: 'หอมละมุน ชุ่มคอ ช่วยคลายหนาวและเติมพลัง' },
+  { id: 'tea_jasmine', nameTh: 'ชามะลิยอดดอยอบควันเทียน', price: 40, energyRestore: 32, colorHex: '#d97706', descTh: 'กลิ่นมะลิอ่อนๆ สบายใจ เหมาะจิบยามบ่าย' },
+  { id: 'tea_butterfly', nameTh: 'ชาอัญชันน้ำผึ้งมะนาว', price: 35, energyRestore: 28, colorHex: '#4338ca', descTh: 'สีครามสวยสดชื่น ช่วยเติมความกระปรี้กระเปร่า' },
+  { id: 'tea_matcha_doi', nameTh: 'ชาเขียวคั่วดอยอินทนนท์', price: 50, energyRestore: 42, colorHex: '#15803d', descTh: 'เข้มข้นหอมกลิ่นใบชาคั่วเตาถ่าน' },
+];
+
+export const FILM_CAMERA_DISPLAYS: Array<{
+  id: string;
+  nameTh: string;
+  itemId: string;
+  price: number;
+  filmNoteTh: string;
+  bodyColor: string;
+}> = [
+  { id: 'cam_classic_35', nameTh: 'กล้องฟิล์ม 35mm โชวะคลาสสิก', itemId: 'postcard_uncle_doi', price: 140, filmNoteTh: 'โทนสีอุ่นญี่ปุ่น เหมาะถ่ายหน้าร้านกาแฟและตลาดเช้า', bodyColor: '#374151' },
+  { id: 'cam_rangefinder', nameTh: 'เลนส์ฟิล์มเรนจ์ไฟน์เดอร์เงิน', itemId: 'gift_coffee_beans', price: 220, filmNoteTh: 'โฟกัสคมชัด ให้ฟีลวินเทจเมืองเก่า + ของฝากสุดหอม', bodyColor: '#94a3b8' },
+  { id: 'cam_polaroid_pack', nameTh: 'ชุดฟิล์มอินสแตนท์ลายล้านนา', itemId: 'amulet_malai', price: 95, filmNoteTh: 'ถ่ายปั๊บได้รูปปั๊บ เก็บความทรงจำเวียงเหนือ', bodyColor: '#f59e0b' },
+];
+
+export const SILVER_SHOP_ITEMS: Array<{
+  id: string;
+  nameTh: string;
+  itemId: string;
+  price: number;
+  craftNoteTh: string;
+}> = [
+  { id: 'slv_ring_pikul', nameTh: 'แหวนเงินลายดอกพิกุล', itemId: 'amulet_pillar_charm', price: 180, craftNoteTh: 'เงินบริสุทธิ์ดุนมือโดยสล่าเมืองเก่า เสริมสิริมงคล' },
+  { id: 'slv_bangle_naga', nameTh: 'กำไลเงินเกลียวนาค', itemId: 'textile_tin_jok', price: 260, craftNoteTh: 'ลายเกลียวโบราณละเอียดประณีต' },
+  { id: 'slv_hairpin', nameTh: 'ปิ่นปักผมเงินกาสะลอง', itemId: 'acc_boots_silver', price: 165, craftNoteTh: 'สวมใส่ได้จริง เข้ากับชุดผ้าซิ่นและชุดเที่ยว' },
+  { id: 'slv_bell', nameTh: 'กระดิ่งลมเงินมงคล', itemId: 'amulet_yipeng_lantern', price: 120, craftNoteTh: 'แขวนหน้าบ้านให้เสียงใสยามลมพัด' },
 ];
 
 export const ZONE_CLUSTERS: Array<{
@@ -799,7 +1024,7 @@ export const PASSPORT_LANDMARKS: Array<{
 }> = [
   { id: 'temple', labelTh: 'วัดเวียงเหนือพื้นทอง', zone: 'village', hintTh: 'ถ่ายภาพหน้าอุโบสถทองคำในหมู่บ้าน', x: 0, z: -26, radius: 18 },
   { id: 'floating_house', labelTh: 'เรือนแพริมน้ำกาดเช้า', zone: 'morning_market', hintTh: 'ถ่ายภาพเรือนแพกลางสระริมตลาดกาดเช้า', x: 24, z: 2, radius: 22 },
-  { id: 'observatory', labelTh: 'หอดูดาวเวียงเหนือ', zone: 'oldtown', hintTh: 'ถ่ายภาพหอดูดาวเมืองเก่า (แนะนำคืนจันทร์เต็มดวง!)', x: -24, z: 6, radius: 18 },
+  { id: 'observatory', labelTh: 'หอดูดาวเวียงเหนือ', zone: 'oldtown', hintTh: 'ถ่ายภาพหอดูดาวฝั่งขวาเมืองเก่า (แนะนำคืนจันทร์เต็มดวง!)', x: 24, z: 4, radius: 18 },
   { id: 'rice_terraces', labelTh: 'นาขั้นบันไดและสวนดอย', zone: 'mountain', hintTh: 'ถ่ายภาพวิวทุ่งนาและยอดดอยเหนือทะเลหมอก', x: 0, z: -4, radius: 26 },
   { id: 'waterfall', labelTh: 'น้ำตกผาหลวง ๓ ชั้น', zone: 'waterfall', hintTh: 'ถ่ายภาพหน้าน้ำตกและสะพานไม้ชมปลา', x: 0, z: -8, radius: 22 },
   { id: 'market', labelTh: 'ซุ้มข้าวเหนียวหมูปิ้ง & ตลาด', zone: 'morning_market', hintTh: 'ถ่ายภาพบรรยากาศกาดเช้าหรือถนนคนเดิน', x: -6, z: 2, radius: 20 },

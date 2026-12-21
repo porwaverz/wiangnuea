@@ -425,41 +425,39 @@ export function buildEnterableLannaTemple(
     vihara.add(yantPlane);
   });
 
-  // === 3D Siamsie Fortune Stick Stand (ซุ้มเซียมซีเสี่ยงทาย) inside front-right bay ===
+  // === 3D Siamsie Cabinet Dispenser (ตู้เซียมซีเสี่ยงทาย) inside front-right bay ===
   const siamsieGroup = new THREE.Group();
-  const sTable = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.92, 1.1), crimsonMat);
-  sTable.position.set(0, 0.46, 0);
-  const sTopTrim = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 1.2), goldMat);
-  sTopTrim.position.set(0, 0.94, 0);
-  // Red-gold bamboo fortune cylinder bristling with sticks
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.56, 12), crimsonMat);
-  cup.position.set(-0.35, 1.26, 0.1);
-  const cupBand = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.07, 12), goldMat);
-  cupBand.position.set(-0.35, 1.46, 0.1);
-  for (let i = 0; i < 11; i++) {
-    const ang = (i / 11) * Math.PI * 2;
-    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.52, 0.025), bambooMat);
-    stick.position.set(-0.35 + Math.cos(ang) * 0.11, 1.56, 0.1 + Math.sin(ang) * 0.11);
-    stick.rotation.z = Math.cos(ang) * 0.22;
-    stick.rotation.x = Math.sin(ang) * 0.18;
-    const tip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.028, 0.09, 0.028),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }),
-    );
-    tip.position.set(0, 0.24, 0);
-    stick.add(tip);
-    siamsieGroup.add(stick);
+  const sBase = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.85, 0.72), crimsonMat);
+  sBase.position.set(0, 0.425, 0);
+  const sCabinet = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.38, 0.62), teakMat);
+  sCabinet.position.set(0, 1.54, -0.02);
+  const sFrontTrim = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.09, 0.74), goldMat);
+  sFrontTrim.position.set(0, 0.88, 0);
+  const sRoofCap = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.14, 0.82), goldMat);
+  sRoofCap.position.set(0, 2.28, -0.02);
+  // Neat grid of numbered fortune drawer faces (28 slots look!)
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      const slot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.22, 0.05),
+        (row + col) % 2 === 0 ? crimsonMat : goldMat,
+      );
+      slot.position.set(-0.48 + col * 0.32, 1.15 + row * 0.28, 0.31);
+      siamsieGroup.add(slot);
+    }
   }
-  // Wooden numbered fortune drawer cabinet
-  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.25, 0.46), teakMat);
-  cabinet.position.set(0.55, 1.58, -0.2);
-  const sSignTex = createThaiSignTexture('เซียมซีเสี่ยงทาย', 'กด [E] เขย่าติ้วรับคำทำนาย', '#991b1b');
+  // Single clean fortune shaker dispenser tube mounted neatly on top
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.42, 12), crimsonMat);
+  cup.position.set(0, 2.55, 0.06);
+  const cupBand = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 12), goldMat);
+  cupBand.position.set(0, 2.72, 0.06);
+  const sSignTex = createThaiSignTexture('ตู้เซียมซีเสี่ยงทาย', 'กด [E] กดรับใบทำนาย', '#991b1b');
   const sSign = new THREE.Mesh(
-    new THREE.BoxGeometry(2.15, 0.62, 0.08),
+    new THREE.BoxGeometry(1.85, 0.56, 0.08),
     [crimsonMat, crimsonMat, crimsonMat, crimsonMat, new THREE.MeshBasicMaterial({ map: sSignTex }), new THREE.MeshBasicMaterial({ map: sSignTex })],
   );
-  sSign.position.set(0, 2.55, -0.22);
-  siamsieGroup.add(sTable, sTopTrim, cup, cupBand, cabinet, sSign);
+  sSign.position.set(0, 3.15, 0);
+  siamsieGroup.add(sBase, sCabinet, sFrontTrim, sRoofCap, cup, cupBand, sSign);
   siamsieGroup.position.set(4.5, 1.5, 2.6);
   siamsieGroup.rotation.y = -0.35;
   vihara.add(siamsieGroup);
@@ -490,80 +488,130 @@ export function buildEnterableLannaTemple(
 export function buildCommunityWeavingHouse(textures: ProceduralTextureSet, houseLights: THREE.PointLight[]): THREE.Group {
   const g = new THREE.Group();
   const teakMat = new THREE.MeshStandardMaterial({ map: textures.teakWood, color: 0xffffff, roughness: 0.72 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65 });
-  const clothMat = new THREE.MeshStandardMaterial({ map: textures.sinhPattern, color: 0xffffff, roughness: 0.65 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.62 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.65 });
   const basketMat = new THREE.MeshStandardMaterial({ map: textures.bambooWeave, color: 0xffffff, roughness: 0.8 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.35, 8.6), teakMat);
-  deck.position.y = 0.175;
+  // Cozy compact deck (8.2m x 6.2m) — smaller footprint, much richer Lanna craft charm!
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.32, 6.2), teakMat);
+  deck.position.y = 0.16;
   g.add(deck);
 
   [
-    [-5.7, -3.9],
-    [0, -3.9],
-    [5.7, -3.9],
-    [-5.7, 3.9],
-    [0, 3.9],
-    [5.7, 3.9],
+    [-3.7, -2.7],
+    [0, -2.7],
+    [3.7, -2.7],
+    [-3.7, 2.7],
+    [3.7, 2.7],
   ].forEach(([px, pz]) => {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 3.8, 10), teakMat);
-    col.position.set(px, 2.05, pz);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.25, 10), teakMat);
+    col.position.set(px, 1.78, pz);
     g.add(col);
   });
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(8.8, 2.5, 4), roofMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.scale.set(1.15, 1, 0.88);
-  roof.position.y = 5.05;
-  g.add(roof);
+  // Carved wood back rail & decorative lattice panel
+  const backRail = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.9, 0.14), teakMat);
+  backRail.position.set(0, 0.85, -2.75);
+  const topTrim = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.14, 0.18), goldMat);
+  topTrim.position.set(0, 3.35, 2.72);
+  g.add(backRail, topTrim);
 
-  // 6 Detailed Wooden Weaving Looms (กี่ทอผ้า ๖ เครื่อง) with Distinct Tin Jok Cloth & Yarn Baskets
-  const dyeColors = [0x1e3a8a, 0x991b1b, 0xd97706, 0x047857, 0x6b21a8, 0xb45309];
+  // Two-tier Lanna gable roof with golden finial ridge
+  const roofLower = new THREE.Mesh(new THREE.ConeGeometry(6.4, 1.9, 4), roofMat);
+  roofLower.rotation.y = Math.PI / 4;
+  roofLower.scale.set(1.16, 1, 0.88);
+  roofLower.position.y = 4.25;
+  const roofUpper = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.2, 4), roofMat);
+  roofUpper.rotation.y = Math.PI / 4;
+  roofUpper.scale.set(1.15, 1, 0.85);
+  roofUpper.position.y = 5.05;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 0.16), goldMat);
+  ridge.position.y = 5.65;
+  g.add(roofLower, roofUpper, ridge);
+
+  // 2 spacious cozy Weaving Looms inside
+  const dyeColors = [0x1e3a8a, 0x991b1b, 0xd97706, 0x047857];
   const loomSpots: Array<[number, number]> = [
-    [-3.6, -1.7],
-    [0, -1.7],
-    [3.6, -1.7],
-    [-3.6, 1.5],
-    [0, 1.5],
-    [3.6, 1.5],
+    [-2.0, -0.6],
+    [2.0, -0.6],
   ];
   loomSpots.forEach(([lx, lz], idx) => {
     const loom = new THREE.Group();
-    [-0.74, 0.74].forEach((fx) => {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.85, 1.38), teakMat);
-      frame.position.set(fx, 1.25, 0);
+    [-0.72, 0.72].forEach((fx) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.75, 1.28), teakMat);
+      frame.position.set(fx, 1.18, 0);
       loom.add(frame);
     });
-    const barTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.14, 0.14), teakMat);
-    barTop.position.set(0, 2.15, 0);
+    const barTop = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 0.12), teakMat);
+    barTop.position.set(0, 2.02, 0);
     const tintClothMat = new THREE.MeshStandardMaterial({
       map: textures.sinhPattern,
       color: dyeColors[idx % dyeColors.length],
       roughness: 0.62,
     });
-    const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.05, 1.46), tintClothMat);
-    cloth.position.set(0, 1.15, 0);
-    const hangingCloth = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.85, 0.05), clothMat);
-    hangingCloth.position.set(0, 0.75, 0.72);
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.42), teakMat);
-    bench.position.set(0, 0.56, 1.0);
-    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.36, 10), basketMat);
-    basket.position.set(0.95, 0.52, 0.45);
-    loom.add(barTop, cloth, hangingCloth, bench, basket);
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 1.38), tintClothMat);
+    cloth.position.set(0, 1.08, 0);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 0.38), teakMat);
+    bench.position.set(0, 0.52, 0.92);
+    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.32, 10), basketMat);
+    basket.position.set(0.9, 0.48, 0.25);
+    loom.add(barTop, cloth, bench, basket);
     loom.position.set(lx, 0, lz);
     g.add(loom);
   });
 
-  const signTex = createThaiSignTexture('บ้านทอผ้าชุมชน (๖ กี่ทอผ้า)', 'ทอผ้าซิ่นตีนจกกับป้าน้อยรับค่าจ้าง', '#831843');
+  // Exterior hanging Tin Jok display banners, carved rack & glowing paper lanterns
+  [-3.1, -1.55, 1.55, 3.1].forEach((bx, bi) => {
+    const banner = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 1.58, 0.06),
+      new THREE.MeshStandardMaterial({ map: textures.sinhPattern, color: dyeColors[bi % dyeColors.length], roughness: 0.58 }),
+    );
+    banner.position.set(bx, 2.28, 2.95);
+    const lantern = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.12, 0.34, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.0 }),
+    );
+    lantern.position.set(bx, 3.08, 3.05);
+    g.add(banner, lantern);
+  });
+
+  // Front bamboo flower planters & woven cloth display rack
+  [-3.55, 3.55].forEach((px) => {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.46, 10), basketMat);
+    pot.position.set(px, 0.23, 3.45);
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), leafMat);
+    bush.position.set(px, 0.62, 3.45);
+    const bloom = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 6, 6),
+      new THREE.MeshStandardMaterial({ color: px < 0 ? 0xf472b6 : 0xfacc15, roughness: 0.6 }),
+    );
+    bloom.position.set(px + 0.12, 0.85, 3.55);
+    g.add(pot, bush, bloom);
+  });
+  const rackPostL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 6), teakMat);
+  rackPostL.position.set(-2.35, 0.75, 3.35);
+  const rackPostR = rackPostL.clone();
+  rackPostR.position.x = -1.25;
+  const rackBar = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.06, 0.06), teakMat);
+  rackBar.position.set(-1.8, 1.4, 3.35);
+  const drapedCloth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.82, 0.06),
+    new THREE.MeshStandardMaterial({ map: textures.sinhPattern, color: 0xb91c1c, roughness: 0.6 }),
+  );
+  drapedCloth.position.set(-1.8, 0.98, 3.35);
+  g.add(rackPostL, rackPostR, rackBar, drapedCloth);
+
+  const signTex = createThaiSignTexture('บ้านทอผ้าชุมชน', 'ทอผ้าซิ่นตีนจกกับป้าน้อย', '#831843');
   const sign = new THREE.Mesh(
-    new THREE.BoxGeometry(4.6, 0.95, 0.14),
+    new THREE.BoxGeometry(4.0, 0.82, 0.14),
     [teakMat, teakMat, teakMat, teakMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 3.8, 4.1);
+  sign.position.set(0, 3.55, 2.95);
   g.add(sign);
 
-  const l = new THREE.PointLight(0xffedd5, 1.8, 18);
-  l.position.set(0, 3.4, 0);
+  const l = new THREE.PointLight(0xfde68a, 1.6, 15);
+  l.position.set(0, 2.8, 0.4);
   g.add(l);
   houseLights.push(l);
 
@@ -1071,17 +1119,17 @@ export function buildEnterableShophouse(
   titleTh: string,
   facadeHex: number,
   awningHex: number,
-  interiorKind: 'tea' | 'camera' | 'closed',
+  interiorKind: 'tea' | 'camera' | 'silver' | 'library' | 'closed',
   textures: ProceduralTextureSet,
   houseLights: THREE.PointLight[],
 ): THREE.Group {
   const shop = new THREE.Group();
   const plasterMat = new THREE.MeshStandardMaterial({ map: textures.plasterWall, color: facadeHex, roughness: 0.8 });
   const teakMat = new THREE.MeshStandardMaterial({ map: textures.teakWood, color: 0xffffff, roughness: 0.72 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: interiorKind === 'camera' ? 0x1e293b : 0x7c2d12, roughness: 0.65 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.7 });
+  const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 });
 
-  // ALL Shophouses are now single-story & 100% ENTERABLE (wide open front doorway!)
   const floor = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.24, 7.2), teakMat);
   floor.position.y = 0.12;
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(8.4, 3.4, 0.25), plasterMat);
@@ -1097,45 +1145,113 @@ export function buildEnterableShophouse(
   shop.add(floor, backWall, leftWall, rightWall, pierL, pierR);
 
   if (interiorKind === 'camera') {
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.0, 0.95), teakMat);
+    // Japanese-style film camera shop facade: warm cedar slats & noren curtains
+    const norenMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.75 });
+    [-1.6, -0.55, 0.55, 1.6].forEach((nx) => {
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.82, 0.04), norenMat);
+      flap.position.set(nx, 2.7, 3.55);
+      shop.add(flap);
+    });
+    const jpLantern = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.22, 0.52, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.85 }),
+    );
+    jpLantern.position.set(2.9, 2.65, 3.9);
+    shop.add(jpLantern);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.0, 0.95), teakMat);
     counter.position.set(0, 0.72, -1.6);
     shop.add(counter);
     for (let c = -1; c <= 1; c++) {
       const cam = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 0.3, 0.24),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.3 }),
+        new THREE.MeshStandardMaterial({ color: c === 0 ? 0x1e293b : 0x64748b, metalness: 0.55, roughness: 0.3 }),
       );
-      cam.position.set(c * 1.1, 1.36, -1.6);
-      const lens = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.1, 0.1, 0.16, 10),
-        new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.8 }),
-      );
+      cam.position.set(c * 1.2, 1.36, -1.6);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 10), silverMat);
       lens.rotation.x = Math.PI / 2;
-      lens.position.set(c * 1.1, 1.36, -1.42);
+      lens.position.set(c * 1.2, 1.36, -1.42);
       shop.add(cam, lens);
     }
+  } else if (interiorKind === 'silver') {
+    // Gleaming Silver Craft Shop with glass display cases & ornaments
+    const velvetMat = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.8 });
+    [-1.7, 1.7].forEach((cx) => {
+      const ped = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.92, 1.1), teakMat);
+      ped.position.set(cx, 0.68, -1.5);
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.86), velvetMat);
+      tray.position.set(cx, 1.18, -1.5);
+      const glass = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.42, 0.98),
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.28, roughness: 0.1 }),
+      );
+      glass.position.set(cx, 1.4, -1.5);
+      const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 8, 16), silverMat);
+      bangle.position.set(cx - 0.35, 1.36, -1.5);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.025, 8, 14), silverMat);
+      ring.position.set(cx + 0.35, 1.32, -1.5);
+      shop.add(ped, tray, glass, bangle, ring);
+    });
+  } else if (interiorKind === 'library') {
+    // Cozy Lanna Library: tall wooden bookshelves, colorful spines, warm reading lamps & reading desk
+    const bookColors = [0x991b1b, 0x1e3a8a, 0x166534, 0xb45309, 0x6b21a8, 0x0f766e];
+    [-2.4, 0, 2.4].forEach((bx) => {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.55, 0.55), teakMat);
+      shelf.position.set(bx, 1.48, -2.95);
+      shop.add(shelf);
+      for (let r = 0; r < 3; r++) {
+        for (let b = -3; b <= 3; b++) {
+          const bk = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.34, 0.38),
+            new THREE.MeshStandardMaterial({ color: bookColors[(r * 3 + b + 6) % bookColors.length], roughness: 0.7 }),
+          );
+          bk.position.set(bx + b * 0.22, 0.85 + r * 0.68, -2.85);
+          shop.add(bk);
+        }
+      }
+    });
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.78, 1.25), teakMat);
+    desk.position.set(0, 0.62, 0.45);
+    const openBook = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 0.08, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.65 }),
+    );
+    openBook.position.set(-0.25, 1.05, 0.45);
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.42, 8), goldMat);
+    lampBase.position.set(0.85, 1.22, 0.45);
+    const lampShade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.26, 0.22, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.0 }),
+    );
+    lampShade.position.set(0.85, 1.5, 0.45);
+    shop.add(desk, openBook, lampBase, lampShade);
   } else {
-    // Cozy Tea/Craft Shop Interior (also used for formerly 'closed' shophouses!)
+    // Cozy Tea House with real steaming pouring table & cups
     const bar = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.95, 0.85), teakMat);
     bar.position.set(0, 0.72, -2.2);
-    const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), goldMat);
+    const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), goldMat);
     teapot.position.set(-0.5, 1.32, -2.2);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.26, 8), goldMat);
+    spout.rotation.z = -0.9;
+    spout.position.set(-0.28, 1.36, -2.2);
+    shop.add(bar, teapot, spout);
     [-1.8, 1.8].forEach((tx) => {
-      const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.55, 0.5, 12), teakMat);
+      const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.55, 0.48, 12), teakMat);
       tbl.position.set(tx, 0.48, 0.7);
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.14, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
-      cup.position.set(tx, 0.8, 0.7);
-      shop.add(tbl, cup);
+      cup.position.set(tx - 0.18, 0.79, 0.7);
+      const cup2 = cup.clone();
+      cup2.position.set(tx + 0.18, 0.79, 0.7);
+      const teaLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 8), new THREE.MeshBasicMaterial({ color: 0xb45309 }));
+      teaLiquid.position.set(tx - 0.18, 0.86, 0.7);
+      shop.add(tbl, cup, cup2, teaLiquid);
     });
-    shop.add(bar, teapot);
   }
 
-  const l = new THREE.PointLight(0xfde68a, 1.8, 13);
+  const l = new THREE.PointLight(interiorKind === 'library' ? 0xfbbf24 : 0xfde68a, 1.5, 13);
   l.position.set(0, 2.75, 0.4);
   shop.add(l);
   houseLights.push(l);
 
-  // Single-story Slanted Lanna Roof & Clean Awning
   const roof = new THREE.Mesh(new THREE.ConeGeometry(6.8, 2.2, 4), roofMat);
   roof.rotation.y = Math.PI / 4;
   roof.position.y = 4.65;
@@ -1147,9 +1263,19 @@ export function buildEnterableShophouse(
   awning.position.set(0, 3.05, 4.35);
   awning.rotation.x = 0.2;
 
-  const sTex = createThaiSignTexture(titleTh, 'เดินเข้าชมด้านในได้', '#451a03');
+  const subHint =
+    interiorKind === 'tea'
+      ? 'กด [E] รินชา & จิบชาเติมพลัง'
+      : interiorKind === 'camera'
+      ? 'กด [E] ชมกล้องฟิล์มสไตล์ญี่ปุ่น'
+      : interiorKind === 'silver'
+      ? 'กด [E] ชม & ซื้อเครื่องเงินล้านนา'
+      : interiorKind === 'library'
+      ? 'กด [E] อ่านหนังสือตำนานเมืองเก่า'
+      : 'เดินเข้าชมด้านในได้';
+  const sTex = createThaiSignTexture(titleTh, subHint, '#451a03');
   const sign = new THREE.Mesh(
-    new THREE.BoxGeometry(4.4, 0.95, 0.14),
+    new THREE.BoxGeometry(4.6, 0.96, 0.14),
     [teakMat, teakMat, teakMat, teakMat, new THREE.MeshBasicMaterial({ map: sTex }), new THREE.MeshBasicMaterial({ map: sTex })],
   );
   sign.position.set(0, 4.15, 3.85);
@@ -1243,21 +1369,19 @@ export function buildTrainStation(
   safetyLine.position.set(0, 0.43, 1.98);
   g.add(platform, safetyLine);
 
-  // Lanna teak columns & pitched tiled-roof station shelter
-  [-5.6, -1.8, 1.8, 5.6].forEach((px) => {
-    [-1.6, 1.4].forEach((pz) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.6, 10), teakMat);
-      col.position.set(px, 2.2, pz);
-      g.add(col);
-    });
+  // Open-air scenic platform (NO obstructing low front roof or front pillars!)
+  [-5.8, -0.2, 5.8].forEach((px) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 3.4, 8), teakMat);
+    col.position.set(px, 2.1, -1.75);
+    g.add(col);
   });
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(8.8, 2.35, 4), roofMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.scale.set(1.22, 1.0, 0.52);
-  roof.position.set(0, 4.9, -0.1);
-  const roofRidge = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.18, 0.24), goldMat);
-  roofRidge.position.set(0, 5.8, -0.1);
-  g.add(roof, roofRidge);
+  // Slim rear-mounted canopy only behind the ticket booth so the train & tracks are 100% open
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.18, 2.1), roofMat);
+  canopy.position.set(0, 3.85, -1.75);
+  canopy.rotation.x = 0.08;
+  const canopyTrim = new THREE.Mesh(new THREE.BoxGeometry(12.9, 0.12, 0.16), goldMat);
+  canopyTrim.position.set(0, 3.78, -0.72);
+  g.add(canopy, canopyTrim);
 
   // Wooden ticket kiosk, Automated Ticket Vending Machine & waiting benches
   const ticketBooth = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 1.4), teakMat);
@@ -1432,49 +1556,139 @@ export function buildTeakKitchenHouse(textures: ProceduralTextureSet, houseLight
   return g;
 }
 
-/** New City Landmark: หอดูดาวเวียงเหนือ (Observatory) */
+/** Grand Prominent Landmark: หอดูดาวเวียงเหนือ (Observatory) */
 export function buildObservatoryBuilding(textures: ProceduralTextureSet, houseLights: THREE.PointLight[]): THREE.Group {
   const g = new THREE.Group();
-  const whiteMat = new THREE.MeshStandardMaterial({ map: textures.plasterWall, color: 0xf8fafc, roughness: 0.5 });
-  const domeMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.32, metalness: 0.55 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.25, metalness: 0.78 });
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+  const whiteMat = new THREE.MeshStandardMaterial({ map: textures.plasterWall, color: 0xf8fafc, roughness: 0.52 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.28, metalness: 0.58 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.82 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42 });
 
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.28, 24), floorMat);
-  floor.position.y = 0.14;
-  // Open-front cylindrical observatory base
-  const wallArc = new THREE.Mesh(new THREE.CylinderGeometry(5.3, 5.3, 4.4, 24, 1, true, Math.PI * 0.22, Math.PI * 1.56), whiteMat);
+  // Grand raised tiered stone plinth
+  const plinthOuter = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 8.2, 0.42, 24), stoneMat);
+  plinthOuter.position.y = 0.21;
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 6.8, 0.36, 24), floorMat);
+  floor.position.y = 0.58;
+  // Classical colonnade pillars around the raised rotunda perimeter
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    if (Math.sin(a) > 0.75) continue; // Keep wide open entrance unobstructed
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 5.2, 10), whiteMat);
+    col.position.set(Math.cos(a) * 6.0, 3.2, Math.sin(a) * 6.0);
+    g.add(col);
+  }
+  const wallArc = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 5.4, 24, 1, true, Math.PI * 0.22, Math.PI * 1.56), whiteMat);
   wallArc.material.side = THREE.DoubleSide;
-  wallArc.position.y = 2.48;
-  const trimRing = new THREE.Mesh(new THREE.TorusGeometry(5.35, 0.18, 10, 32), goldMat);
+  wallArc.position.y = 3.45;
+  const trimRing = new THREE.Mesh(new THREE.TorusGeometry(6.15, 0.22, 10, 32), goldMat);
   trimRing.rotation.x = Math.PI / 2;
-  trimRing.position.y = 4.65;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(5.2, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), domeMat);
-  dome.position.y = 4.65;
+  trimRing.position.y = 6.1;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(5.8, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), domeMat);
+  dome.position.y = 6.1;
+  // Brass celestial meridian arc & finial spire crowning the grand observatory
+  const meridian = new THREE.Mesh(new THREE.TorusGeometry(5.95, 0.14, 8, 28, Math.PI), goldMat);
+  meridian.position.y = 6.1;
+  const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), goldMat);
+  spire.position.y = 12.6;
 
   // Giant Brass Telescope inside
-  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 1.8, 12), floorMat);
-  ped.position.set(0, 1.15, -0.4);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 4.2, 14), goldMat);
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.72, 2.2, 12), floorMat);
+  ped.position.set(0, 1.8, -0.4);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 4.8, 14), goldMat);
   tube.rotation.x = -Math.PI * 0.32;
-  tube.position.set(0, 2.75, 0.45);
-  const eyepiece = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.4, 10), floorMat);
+  tube.position.set(0, 3.55, 0.5);
+  const eyepiece = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 10), floorMat);
   eyepiece.rotation.x = -Math.PI * 0.32;
-  eyepiece.position.set(0, 1.65, -1.25);
+  eyepiece.position.set(0, 2.35, -1.4);
 
-  const signTex = createThaiSignTexture('หอดูดาวเวียงเหนือ', 'ชมดวงจันทร์ & ดวงดาวยามค่ำคืน · กด [E]', '#1e3a8a');
+  const signTex = createThaiSignTexture('หอดูดาวเวียงเหนือ', 'กด [E] รับของสวมใส่ลับประจำฤดู', '#1e3a8a');
   const sign = new THREE.Mesh(
-    new THREE.BoxGeometry(5.6, 1.05, 0.16),
+    new THREE.BoxGeometry(6.2, 1.15, 0.18),
     [goldMat, goldMat, goldMat, goldMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 4.95, 5.45);
+  sign.position.set(0, 6.45, 6.35);
 
-  g.add(floor, wallArc, trimRing, dome, ped, tube, eyepiece, sign);
-  const ol = new THREE.PointLight(0x93c5fd, 2.4, 18);
-  ol.position.set(0, 3.6, 0);
+  g.add(plinthOuter, floor, wallArc, trimRing, dome, meridian, spire, ped, tube, eyepiece, sign);
+  const ol = new THREE.PointLight(0x93c5fd, 1.9, 20);
+  ol.position.set(0, 4.2, 0.6);
   g.add(ol);
   houseLights.push(ol);
   return g;
+}
+
+/** Wooden Homestay Veranda Check-In Stage for Character Setup Screen */
+export function buildHomestayVerandaStage(textures: ProceduralTextureSet): { group: THREE.Group; foliage: THREE.Object3D[] } {
+  const group = new THREE.Group();
+  const foliage: THREE.Object3D[] = [];
+  const teakMat = new THREE.MeshStandardMaterial({ map: textures.teakWood, color: 0xfff7ed, roughness: 0.72 });
+  const darkTeak = new THREE.MeshStandardMaterial({ map: textures.teakWood, color: 0x7c4a21, roughness: 0.78 });
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x4d7c3f, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75 });
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.55 });
+
+  // Wooden veranda deck planks
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.3, 6.2), teakMat);
+  deck.position.set(0, -0.15, 0);
+  deck.receiveShadow = true;
+  group.add(deck);
+
+  // Carved wooden railing across the back
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.14, 0.2), darkTeak);
+  topRail.position.set(0, 1.05, -2.55);
+  const botRail = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.1, 0.16), darkTeak);
+  botRail.position.set(0, 0.25, -2.55);
+  group.add(topRail, botRail);
+  for (let x = -4.0; x <= 4.0; x += 0.8) {
+    const baluster = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), darkTeak);
+    baluster.position.set(x, 0.65, -2.55);
+    group.add(baluster);
+  }
+
+  // Framing wooden veranda posts + warm eaves overhead
+  [-3.8, 3.8].forEach((px) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 4.4, 10), darkTeak);
+    post.position.set(px, 2.1, -2.55);
+    group.add(post);
+  });
+
+  // Soft misty morning hills & lawn backdrop behind the veranda
+  const hillBack = new THREE.Mesh(new THREE.SphereGeometry(14, 18, 12), grassMat);
+  hillBack.scale.set(1.8, 0.42, 0.8);
+  hillBack.position.set(-2, -1.8, -14);
+  const hillRight = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 12), new THREE.MeshStandardMaterial({ color: 0x3b6e4c, roughness: 0.92 }));
+  hillRight.scale.set(1.6, 0.55, 0.85);
+  hillRight.position.set(9, -1.2, -18);
+  group.add(hillBack, hillRight);
+
+  // Swaying bamboo/leaf sprigs and potted flowers beside the check-in spot
+  [-2.6, 2.7].forEach((fx, idx) => {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.45, 10), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 }));
+    pot.position.set(fx, 0.225, -1.65);
+    const shrub = new THREE.Group();
+    shrub.position.set(fx, 0.46, -1.65);
+    for (let i = 0; i < 4; i++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.72, 6), leafMat);
+      leaf.position.set((i - 1.5) * 0.14, 0.28, (i % 2) * 0.1);
+      leaf.rotation.z = (i - 1.5) * 0.25;
+      shrub.add(leaf);
+    }
+    const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), flowerMat);
+    bloom.position.set(idx === 0 ? 0.12 : -0.12, 0.52, 0.12);
+    shrub.add(bloom);
+    foliage.push(shrub);
+    group.add(pot, shrub);
+  });
+
+  // Hanging morning lantern on upper-right post
+  const lantern = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.13, 0.34, 10),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.65 }),
+  );
+  lantern.position.set(2.8, 3.1, -1.8);
+  group.add(lantern);
+
+  return { group, foliage };
 }
 
 /** บ้านเสี่ยชัย/ลุงชัย next to the motorbike/vehicle showroom */
@@ -1804,3 +2018,79 @@ export function buildRideableBicycleMesh(colorHex = '#0284c7'): THREE.Group {
   return bike;
 }
 
+/** ธนาคารเวียงเหนือ (Wiang Nuea Bank) — Lanna teak & brass bank with ATM kiosk and clear signboard */
+export function buildLannaBankBuilding(
+  textures: ProceduralTextureSet,
+  houseLights: THREE.PointLight[],
+): THREE.Group {
+  const g = new THREE.Group();
+  const wallMat = new THREE.MeshStandardMaterial({ map: textures.plasterWall, color: 0xf8fafc, roughness: 0.72 });
+  const teakMat = new THREE.MeshStandardMaterial({ map: textures.teakWood, color: 0xffffff, roughness: 0.65 });
+  const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.45, metalness: 0.2 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.75 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.38,
+    roughness: 0.12,
+    metalness: 0.35,
+  });
+
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.35, 6.2), emeraldMat);
+  floor.position.y = 0.175;
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(8.4, 3.6, 0.26), wallMat);
+  backWall.position.set(0, 2.0, -2.75);
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.6, 5.4), wallMat);
+  leftWall.position.set(-4.07, 2.0, -0.15);
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.6, 5.4), wallMat);
+  rightWall.position.set(4.07, 2.0, -0.15);
+
+  // Brass-framed open glass entrance pillars
+  [-3.8, -1.8, 1.8, 3.8].forEach((px) => {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 3.6, 10), goldMat);
+    pillar.position.set(px, 2.0, 2.55);
+    g.add(pillar);
+  });
+  const glassL = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.6, 0.08), glassMat);
+  glassL.position.set(-2.8, 1.65, 2.55);
+  const glassR = glassL.clone();
+  glassR.position.x = 2.8;
+
+  // Classic emerald pitched roof with golden trim
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(6.8, 1.85, 4), emeraldMat);
+  roof.rotation.y = Math.PI / 4;
+  roof.scale.set(1.18, 1, 0.85);
+  roof.position.y = 4.65;
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.22, 6.6), goldMat);
+  cornice.position.y = 3.82;
+
+  // Interior teller counter & ATM kiosk outside right
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.05, 0.85), teakMat);
+  counter.position.set(-0.5, 0.88, -0.8);
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(5.35, 0.1, 0.95), goldMat);
+  counterTop.position.set(-0.5, 1.44, -0.8);
+
+  const atmBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.92, 1.85, 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.35, metalness: 0.4 }),
+  );
+  atmBody.position.set(3.2, 1.25, 2.0);
+  const atmScreen = new THREE.Mesh(
+    new THREE.BoxGeometry(0.58, 0.52, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0284c7, emissiveIntensity: 1.0 }),
+  );
+  atmScreen.position.set(3.2, 1.48, 2.33);
+
+  const signTex = createThaiSignTexture('ธนาคารเวียงเหนือ', 'ฝาก • ถอน • เติมเงินบัตร • สแกนจ่าย', '#065f46');
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(5.2, 0.95, 0.16),
+    [goldMat, goldMat, goldMat, goldMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
+  );
+  sign.position.set(0, 4.18, 3.05);
+
+  const light = new THREE.PointLight(0xd1fae5, 1.8, 16);
+  light.position.set(0, 2.9, 1.2);
+  g.add(floor, backWall, leftWall, rightWall, glassL, glassR, roof, cornice, counter, counterTop, atmBody, atmScreen, sign, light);
+  houseLights.push(light);
+  return g;
+}

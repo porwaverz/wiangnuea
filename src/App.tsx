@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { lannaAudio } from './audio/lannaSynth';
+import { BankModal } from './components/BankModal';
 import { BikeBoatRentalModal } from './components/BikeBoatRentalModal';
 import { CareerQuestModal } from './components/CareerQuestModal';
 import { CatalogShopModal } from './components/CatalogShopModal';
 import { CharacterCreatorScreen } from './components/CharacterCreatorScreen';
 import { FriendsVoiceModal } from './components/FriendsVoiceModal';
+import { HistoricShopModal, HistoricShopMode } from './components/HistoricShopModal';
 import { HudOverlay } from './components/HudOverlay';
 import { MiniGamesModal } from './components/MiniGamesModal';
 import { MultiplayerModal } from './components/MultiplayerModal';
@@ -43,9 +45,11 @@ import {
   isDealershipOpen,
   isZoneAccessible,
   MAX_LEVEL,
+  processPayment,
   recordActivityCompletion,
   sellOwnStallItem,
   toggleTrophyOnShelf,
+  transferBankFunds,
   triggerNpcAnger,
 } from './game/rules';
 import {
@@ -55,6 +59,7 @@ import {
   MiniGameId,
   NpcDef,
   OriginId,
+  PaymentMethod,
   PlayerProgress,
   StallDef,
   StarFairPrize,
@@ -84,6 +89,7 @@ type ActiveModal =
   | 'friends'
   | 'bike_rental'
   | 'passport'
+  | 'bank'
   | 'pause';
 
 function loadSavedProgress(): PlayerProgress {
@@ -123,6 +129,10 @@ function loadSavedProgress(): PlayerProgress {
           homestayBreakfastStage: parsed.homestayBreakfastStage ?? 'none',
           showWatermark: parsed.showWatermark ?? true,
           prestigeCount: parsed.prestigeCount ?? 0,
+          bankBalance: parsed.bankBalance ?? base.bankBalance ?? 1200,
+          cardBalance: parsed.cardBalance ?? base.cardBalance ?? 400,
+          cardActive: parsed.cardActive ?? true,
+          graphicsQuality: parsed.graphicsQuality ?? 'high',
         };
       }
     }
@@ -141,6 +151,7 @@ export default function App() {
   const [hudCollapsed, setHudCollapsed] = useState(false);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [worldActivity, setWorldActivity] = useState<WorldActivityMode>(null);
+  const [historicShop, setHistoricShop] = useState<HistoricShopMode | null>(null);
   const [activeMiniGame, setActiveMiniGame] = useState<MiniGameId | null>(null);
   const [dialogueNpc, setDialogueNpc] = useState<NpcDef | null>(null);
   const [dialogueStall, setDialogueStall] = useState<StallDef | null>(null);
@@ -150,6 +161,7 @@ export default function App() {
   const [ghostAlert, setGhostAlert] = useState(0);
   const [ghostWarning, setGhostWarning] = useState<string | null>(null);
   const [isSwimming, setIsSwimming] = useState(false);
+  const [isSitting, setIsSitting] = useState(false);
   const [mountedVehicle, setMountedVehicle] = useState(false);
   const [ridingBicycle, setRidingBicycle] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -183,7 +195,7 @@ export default function App() {
   const swimRef = useRef(isSwimming);
   swimRef.current = isSwimming;
   const hasSubModalRef = useRef(false);
-  hasSubModalRef.current = Boolean(worldActivity || dialogueNpc || dialogueStall || activeMiniGame);
+  hasSubModalRef.current = Boolean(worldActivity || historicShop || dialogueNpc || dialogueStall || activeMiniGame);
   const houseClaimsRef = useRef<Record<string, HouseClaimInfo>>({});
 
   const showToast = useCallback((msg: string) => {
@@ -269,9 +281,8 @@ export default function App() {
     });
   }, [showToast]);
 
-  // Auto-play background music immediately on the title/cover screen (with user-gesture fallback for strict autoplay policies)
+  // Unlock background music strictly on the first user gesture (eliminates browser AudioContext autoplay warning)
   useEffect(() => {
-    lannaAudio.unlockAndStart();
     const resumeOnFirstInput = () => {
       lannaAudio.unlockAndStart();
     };
@@ -407,6 +418,7 @@ export default function App() {
         target.kind === 'photo_spot' ||
         target.kind === 'bike_rental' ||
         target.kind === 'sia_chai_door' ||
+        target.kind === 'bank' ||
         target.kind.startsWith('workstation_')
       ) {
         setActiveModal(null);
@@ -512,12 +524,16 @@ export default function App() {
         setWorldActivity({ kind: 'dealership' });
       } else if (target.kind === 'sia_chai_door') {
         lannaAudio.playSfx('pound');
+        engineRef.current?.summonUncleChaiOutside();
         if (!isDealershipOpen(p.gameMinutes)) {
-          showToast('🚪 ก๊อกๆ! ปลุก "เสี่ยชัย" ตื่นมาเปิดโชว์รูมให้รอบพิเศษยามค่ำ!');
+          showToast('🚪 ก๊อกๆ! ลุงชัยเดินออกมาเปิดประตูหน้าบ้านแล้ว! เปิดโชว์รูมให้รอบพิเศษยามค่ำ!');
         } else {
-          showToast('🚪 เสี่ยชัยต้อนรับ: "สนใจดูรถคันไหน เข้าโชว์รูมได้เลย!"');
+          showToast('🚪 ลุงชัยเดินออกมาต้อนรับ: "สนใจดูรถคันไหน เข้าโชว์รูมได้เลย!"');
         }
         setWorldActivity({ kind: 'dealership' });
+      } else if (target.kind === 'bank') {
+        lannaAudio.playSfx('chime');
+        setActiveModal('bank');
       } else if (target.kind === 'bike_rental') {
         setActiveModal('bike_rental');
       } else if (target.kind === 'guest_bike') {
@@ -540,25 +556,21 @@ export default function App() {
           ).next,
         );
         showToast(`🚲 เก็บจักรยานลูกค้ากลับร้านเช่าสำเร็จ! (${nextList.length}/2 คัน • +฿75 • +25 XP)`);
+      } else if (target.kind === 'sit_seat') {
+        engineRef.current?.sitOnSeat(target.x, target.y, target.z, 0);
+        lannaAudio.playSfx('step');
+        showToast(`🪑 นั่งพักที่ "${target.labelTh}" แล้ว (เดินหรือกดปุ่มลุกเพื่อออกเดินทางต่อ)`);
+      } else if (target.kind === 'tea_house') {
+        setHistoricShop('tea_house');
+      } else if (target.kind === 'camera_shop') {
+        setHistoricShop('camera_shop');
+      } else if (target.kind === 'silver_shop') {
+        setHistoricShop('silver_shop');
+      } else if (target.kind === 'library_books') {
+        setHistoricShop('library_books');
       } else if (target.kind === 'observatory') {
         lannaAudio.playSfx('chime');
-        const hour = (p.gameMinutes % 1440) / 60;
-        const isNight = hour >= 18.5 || hour < 5.5;
-        setProgress((prev) =>
-          addPlayerXp(
-            {
-              ...prev,
-              energy: Math.min(prev.maxEnergy, prev.energy + 15),
-              playerMood: 'happy',
-            },
-            20,
-          ).next,
-        );
-        showToast(
-          isNight
-            ? '🔭 ส่องกล้องหอดูดาวชมกลุ่มดาวล้านนาเหนือแสงจันทร์สวยงามจับใจ! (+20 XP)'
-            : '🔭 ชมวิวเมืองเวียงเหนือและยอดดอยจากหอดูดาว (ลองกลับมาดูดาวช่วงค่ำ 18:30 น.+ จะเห็นดาวชัดมาก!)',
-        );
+        setHistoricShop('observatory');
       } else if (target.kind === 'claim_house') {
         const houseId = target.refId || 'vl_house_1';
         const floors: 1 | 2 = houseId.includes('2') ? 2 : 1;
@@ -714,6 +726,7 @@ export default function App() {
       },
       onLabelsUpdate: (lbls) => setLabels(lbls),
       onSwimChange: (swimming) => setIsSwimming(swimming),
+      onSitChange: (sitting) => setIsSitting(sitting),
       onPlayerMoveSync: (x, y, z, rotY) => {
         const cur = progressRef.current;
         mpClient.sendState({
@@ -865,6 +878,7 @@ export default function App() {
         } else if (e.code === 'Escape' || e.code === 'KeyP') {
           if (hasSubModalRef.current) {
             setWorldActivity(null);
+            setHistoricShop(null);
             setDialogueNpc(null);
             setDialogueStall(null);
             setActiveMiniGame(null);
@@ -917,14 +931,33 @@ export default function App() {
     showToast(`เดินทางถึง ${ZONES[zoneId].nameTh} แล้ว!`);
   };
 
-  const handleTrainTravel = (zoneId: ZoneId, fareBaht: number) => {
+  const handleToggleGraphicsQuality = useCallback(() => {
+    setProgress((prev) => {
+      const nextQ = (prev.graphicsQuality ?? 'high') === 'high' ? 'low' : 'high';
+      engineRef.current?.setGraphicsQuality(nextQ);
+      showToast(nextQ === 'low' ? '⚡ เปิดโหมดกราฟิก Low (เน้นลื่น 60 FPS)' : '✨ เปิดโหมดกราฟิก High (ภาพสวยเต็มรายละเอียด)');
+      return { ...prev, graphicsQuality: nextQ };
+    });
+  }, []);
+
+  useEffect(() => {
+    engineRef.current?.setGraphicsQuality(progress.graphicsQuality ?? 'high');
+  }, [progress.graphicsQuality]);
+
+  const handleTrainTravel = (
+    zoneId: ZoneId,
+    fareBaht: number,
+    passengers = 1,
+    method: PaymentMethod = 'cash',
+  ) => {
     const access = isZoneAccessible(zoneId, progress.gameMinutes, progress.weather);
     if (!access.allowed) {
       showToast(access.reasonTh || 'ขบวนรถไฟไปปลายทางนี้ปิดให้บริการชั่วคราว');
       return;
     }
-    if (progress.baht < fareBaht) {
-      showToast(`ค่าตั๋วรถไฟ ฿${fareBaht} แต่เงินในกระเป๋าไม่พอ`);
+    const payResult = processPayment(progress, fareBaht, method);
+    if (!payResult.ok) {
+      showToast(payResult.messageTh);
       return;
     }
     lannaAudio.playTrainWhistle();
@@ -935,20 +968,19 @@ export default function App() {
     setRidingBicycle(false);
     engineRef.current?.setBicycleRiding(false);
     lannaAudio.setGhostDanger(0);
-    setProgress((prev) => ({
-      ...prev,
-      baht: Math.max(0, prev.baht - fareBaht),
-    }));
+    setProgress(payResult.next);
     const finishArrival = () => {
       setTrainRideTarget(null);
       lannaAudio.setMood(ZONES[zoneId].musicMood);
       setProgress((prev) => ({ ...prev, currentZone: zoneId }));
       engineRef.current?.enterZone(zoneId, progressRef.current.origin, progressRef.current.placedTrophies);
-      showToast(`🚂 ปู๊นๆ! โดยสารรถไฟถึง ${TRAIN_STATIONS[zoneId].stationNameTh} แล้ว${fareBaht > 0 ? ` (ค่าตั๋ว ฿${fareBaht})` : ' (ฟรี!)'}`);
+      showToast(
+        `🚂 ปู๊นๆ! ถึง ${TRAIN_STATIONS[zoneId].stationNameTh} แล้ว (${passengers} คน${fareBaht > 0 ? ` • ${payResult.messageTh}` : ' • ฟรี!'})`,
+      );
     };
     setTrainRideTarget(zoneId);
     if (engineRef.current) {
-      engineRef.current.startTrainCabinRide(finishArrival);
+      engineRef.current.startTrainCabinRide(finishArrival, zoneId);
     } else {
       finishArrival();
     }
@@ -1258,6 +1290,16 @@ export default function App() {
           onSelectOrigin={handleSelectOrigin}
           onSelectCareer={(careerId) => setProgress((p) => ({ ...p, activeCareerId: careerId }))}
           onUpdateWardrobe={handleUpdateWardrobe}
+          onSelectPreset={(presetId, origin, careerId, wardrobe) => {
+            setProgress((p) => ({
+              ...p,
+              checkinPresetId: presetId,
+              origin,
+              activeCareerId: careerId,
+              wardrobe: { ...wardrobe },
+            }));
+            engineRef.current?.setWardrobe(wardrobe, progress.heldVisual);
+          }}
           onBackToCover={() => {
             setGameState('title');
             engineRef.current?.loadTitleStage();
@@ -1278,6 +1320,8 @@ export default function App() {
           ghostWarning={ghostWarning}
           ghostAlert={ghostAlert}
           isSwimming={isSwimming}
+          isSitting={isSitting}
+          onStandUp={() => engineRef.current?.standUp()}
           mountedVehicle={mountedVehicle}
           toastMessage={toastMessage}
           musicMuted={musicMuted}
@@ -1363,6 +1407,7 @@ export default function App() {
             setMusicMuted(next);
             lannaAudio.setMuted(next);
           }}
+          onToggleGraphicsQuality={handleToggleGraphicsQuality}
         />
       )}
 
@@ -1395,7 +1440,34 @@ export default function App() {
           gameMinutes={progress.gameMinutes}
           weather={progress.weather}
           baht={progress.baht}
+          bankBalance={progress.bankBalance ?? 0}
+          cardBalance={progress.cardBalance ?? 0}
+          cardActive={progress.cardActive !== false}
           onTravel={handleTrainTravel}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'bank' && (
+        <BankModal
+          progress={progress}
+          onTransfer={(direction, amount) => {
+            const res = transferBankFunds(progress, direction, amount);
+            if (!res.ok) {
+              showToast(res.messageTh);
+              return;
+            }
+            lannaAudio.playSfx('chime');
+            setProgress(res.next);
+            showToast(res.messageTh);
+          }}
+          onToggleCardActive={() => {
+            setProgress((prev) => {
+              const nextActive = !(prev.cardActive !== false);
+              showToast(nextActive ? 'เปิดใช้งานบัตรเดินทางเรียบร้อย' : 'ระงับบัตรเดินทางชั่วคราวแล้ว');
+              return { ...prev, cardActive: nextActive };
+            });
+          }}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -1508,6 +1580,25 @@ export default function App() {
                 className="h-5 w-5 shrink-0 accent-amber-400"
               />
             </label>
+
+            {/* Graphics Quality Low/High Mode */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-stone-900/70 px-4 py-3 text-sm text-amber-100">
+              <div className="space-y-0.5">
+                <div>คุณภาพกราฟิก ({(progress.graphicsQuality ?? 'high') === 'low' ? 'Low • เน้นลื่น' : 'High • คมชัด'})</div>
+                <div className="text-[11px] text-amber-200/70">เลือก Low หากเล่นบนมือถือ/iPad แล้วต้องการความลื่นสูงสุด</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleGraphicsQuality}
+                className={`shrink-0 rounded-xl px-3.5 py-2 font-lanna-ui text-xs font-bold cursor-pointer ${
+                  (progress.graphicsQuality ?? 'high') === 'low'
+                    ? 'bg-emerald-500 text-stone-950'
+                    : 'bg-amber-400 text-stone-950'
+                }`}
+              >
+                {(progress.graphicsQuality ?? 'high') === 'low' ? '⚡ Low' : '✨ High'}
+              </button>
+            </div>
 
             {/* Export / Import Save Code */}
             <div className="rounded-2xl border border-amber-500/35 bg-stone-900/70 p-3.5 space-y-2.5">
@@ -1716,6 +1807,57 @@ export default function App() {
           onConfirmClaimHouse={handleConfirmClaimHouse}
           onTakePhoto={handleTakePhoto}
           onClose={() => setWorldActivity(null)}
+        />
+      )}
+
+      {historicShop && (
+        <HistoricShopModal
+          mode={historicShop}
+          progress={progress}
+          onPourTea={(_teaId, nameTh, price, energyRestore) => {
+            lannaAudio.playSfx('chime');
+            setProgress((prev) => ({
+              ...prev,
+              baht: Math.max(0, prev.baht - price),
+              energy: Math.min(prev.maxEnergy, prev.energy + energyRestore),
+              playerMood: 'happy',
+            }));
+            showToast(`🍵 รินและจิบ "${nameTh}" อุ่นๆ สดชื่น (+${energyRestore}% พลังงาน • -฿${price})`);
+          }}
+          onBuyDisplayItem={(itemId, labelTh, price) => {
+            lannaAudio.playSfx('pickup');
+            setProgress((prev) => ({
+              ...prev,
+              baht: Math.max(0, prev.baht - price),
+              inventory: { ...prev.inventory, [itemId]: (prev.inventory[itemId] ?? 0) + 1 },
+            }));
+            showToast(`🛍️ ซื้อ "${labelTh}" เก็บเข้ากระเป๋าแล้ว (-฿${price})`);
+          }}
+          onClaimObservatoryWearable={(itemId, nameTh, colorHex, equipNow) => {
+            lannaAudio.playSfx('chime');
+            setProgress((prev) => {
+              const unlocked = Array.from(new Set([...(prev.seasonalWearablesUnlocked ?? []), itemId]));
+              const nextWardrobe = equipNow
+                ? { ...prev.wardrobe, shoesAccId: itemId, shoesAccColor: colorHex }
+                : prev.wardrobe;
+              if (equipNow) {
+                engineRef.current?.setWardrobe(nextWardrobe, prev.heldVisual);
+              }
+              return {
+                ...prev,
+                wardrobe: nextWardrobe,
+                seasonalWearablesUnlocked: unlocked,
+                inventory: { ...prev.inventory, [itemId]: Math.max(1, prev.inventory[itemId] ?? 0) },
+                playerMood: 'happy',
+              };
+            });
+            showToast(
+              equipNow
+                ? `✨ รับและสวมใส่ "${nameTh}" ของลับประจำฤดูกาลเรียบร้อย!`
+                : `🎁 เก็บ "${nameTh}" เข้าตู้เสื้อผ้าแล้ว`,
+            );
+          }}
+          onClose={() => setHistoricShop(null)}
         />
       )}
 

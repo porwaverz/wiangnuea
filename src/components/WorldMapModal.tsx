@@ -3,7 +3,7 @@ import { LANNA_ZONE_ART } from '../game/artwork';
 import { UI_LOCALE } from '../game/localization';
 import { isZoneAccessible } from '../game/rules';
 import { WeatherType, ZoneId } from '../game/types';
-import { TRAIN_ROUTE_ORDER, TRAIN_STATIONS, ZONE_CLUSTERS, ZONES } from '../game/worldData';
+import { MAIN_TRAIN_HUBS, TRAIN_STATIONS, ZONE_CLUSTERS, ZONES } from '../game/worldData';
 
 interface WorldMapModalProps {
   currentZone: ZoneId;
@@ -47,41 +47,32 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
           </button>
         </div>
 
-        {/* Connected Northern Lanna Railway Route Banner */}
+        {/* Connected 3-Hub Northern Lanna Railway Route Banner */}
         <div className="mb-5 rounded-2xl border-2 border-amber-500/60 bg-stone-950/85 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-lanna-ornate text-lg sm:text-xl font-bold text-amber-300">
-              🚂 เดินทางข้ามพื้นที่ด้วยรถไฟสายล้านนา (เชื่อมครบ ๘ สถานี)
+              🚂 รถไฟสายเหนือเชื่อม ๓ ชุมทางหลัก
             </div>
             <span className="rounded-lg border border-emerald-400/60 bg-emerald-950/70 px-3 py-1 font-lanna-ui text-xs sm:text-sm font-bold text-emerald-200">
               สถานีใกล้สุด: {currentStation.stationNameTh}
             </span>
           </div>
-          <p className="font-lanna-body text-xs sm:text-sm text-amber-100/85">
-            เดินไปที่ <strong>ชานชาลารถไฟ</strong> ทางทิศใต้ของแต่ละพื้นที่แล้วกด <strong>[E]</strong> เพื่อซื้อตั๋วขึ้นขบวนรถไฟเดินทางไปยังสถานีอื่น!
-          </p>
-          <div className="flex items-center overflow-x-auto lanna-scroll pt-2 pb-1">
-            <div className="flex items-center min-w-[640px] w-full justify-between relative px-2">
-              <div className="absolute left-6 right-6 top-2.5 h-1.5 rounded-full bg-amber-500/50" />
-              {TRAIN_ROUTE_ORDER.map((zId) => {
-                const st = TRAIN_STATIONS[zId];
-                const isHere = zId === currentZone;
-                return (
-                  <div key={zId} className="relative z-10 flex flex-col items-center gap-1 w-[78px] text-center">
-                    <span
-                      className={`w-5 h-5 rounded-full border-2 ${isHere ? 'border-white scale-125' : 'border-amber-200'}`}
-                      style={{ backgroundColor: st.lineColorHex }}
-                    />
-                    <span className={`font-lanna-ui text-[11px] font-bold leading-tight ${isHere ? 'text-amber-300' : 'text-amber-100/85'}`}>
-                      {st.shortNameTh}
-                    </span>
-                    <span className="font-lanna-ui text-[10px] text-amber-200/75 tabular-nums">
-                      {st.fareBaht === 0 ? 'ฟรี' : `฿${st.fareBaht}`}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+          <div className="flex items-center justify-between relative px-4 pt-2 pb-1">
+            <div className="absolute left-12 right-12 top-5 h-1.5 rounded-full bg-amber-500/50" />
+            {MAIN_TRAIN_HUBS.map((hub) => {
+              const isHere = hub.servedZones.includes(currentZone);
+              return (
+                <div key={hub.hubId} className="relative z-10 flex flex-col items-center gap-1 w-1/3 text-center">
+                  <span
+                    className={`w-6 h-6 rounded-full border-2 ${isHere ? 'border-white scale-115' : 'border-amber-200'}`}
+                    style={{ backgroundColor: hub.accentHex }}
+                  />
+                  <span className={`font-lanna-ui text-xs font-bold leading-tight ${isHere ? 'text-amber-300' : 'text-amber-100/85'}`}>
+                    {hub.stationNameTh}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
 

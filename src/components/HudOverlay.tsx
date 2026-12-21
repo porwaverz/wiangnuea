@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CATALOG_BY_ID } from '../game/catalog';
 import { UI_LOCALE } from '../game/localization';
-import { formatGameTimeTh, getCareerDisplayLabel, getMoodMetaTh, getTimePhase, QuestWaypointInfo } from '../game/rules';
+import { formatGameTimeTh, getActiveRealWorldFestival, getCareerDisplayLabel, getMoodMetaTh, getTimePhase, isCareerOpenNow, QuestWaypointInfo } from '../game/rules';
 import { PlayerProgress, WeatherType, ZoneId } from '../game/types';
-import { VEHICLES, ZONES } from '../game/worldData';
+import { CAREERS, VEHICLES, ZONES } from '../game/worldData';
 import { ProjectedLabel } from '../three/engine';
 import { InteractableTarget } from '../three/zoneBuilders';
 import { useProcessedSignature } from '../utils/signature';
@@ -17,6 +17,8 @@ interface HudOverlayProps {
   ghostWarning: string | null;
   ghostAlert: number;
   isSwimming: boolean;
+  isSitting?: boolean;
+  onStandUp?: () => void;
   mountedVehicle: boolean;
   toastMessage: string | null;
   musicMuted: boolean;
@@ -27,7 +29,7 @@ interface HudOverlayProps {
   onToggleQuestGuide: () => void;
   onTravelQuestZone: (zone: ZoneId) => void;
   onInteract: (target: InteractableTarget) => void;
-  onOpenModal: (modal: 'map' | 'wardrobe' | 'catalog' | 'career' | 'multiplayer' | 'music' | 'pause' | 'dealership' | 'friends' | 'bike_rental' | 'passport') => void;
+  onOpenModal: (modal: 'map' | 'wardrobe' | 'catalog' | 'career' | 'multiplayer' | 'music' | 'pause' | 'dealership' | 'friends' | 'bike_rental' | 'passport' | 'bank') => void;
   weatherBanner: string | null;
   micEnabled: boolean;
   onToggleMic: () => void;
@@ -46,6 +48,7 @@ interface HudOverlayProps {
   onZoom: (delta: number) => void;
   onJoystickMove: (x: number, y: number) => void;
   onToggleMute: () => void;
+  onToggleGraphicsQuality?: () => void;
 }
 
 export const HudOverlay: React.FC<HudOverlayProps> = ({
@@ -57,6 +60,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   ghostWarning,
   ghostAlert,
   isSwimming,
+  isSitting = false,
+  onStandUp,
   mountedVehicle,
   toastMessage,
   musicMuted,
@@ -85,8 +90,10 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onZoom,
   onJoystickMove,
   onToggleMute,
+  onToggleGraphicsQuality,
 }) => {
   const [showJoystick, setShowJoystick] = useState(true);
+  const [showSchedule, setShowSchedule] = useState(false);
   const signature = useProcessedSignature();
   const joyRef = useRef<HTMLDivElement | null>(null);
   const joyPointerId = useRef<number | null>(null);
@@ -97,6 +104,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   const timePhase = getTimePhase(progress.gameMinutes);
   const moodMeta = getMoodMetaTh(progress.playerMood ?? 'normal');
   const careerDisplay = getCareerDisplayLabel(progress.activeCareerId);
+  const currentCareerShift = careerDisplay.career ? isCareerOpenNow(careerDisplay.career, progress.gameMinutes) : null;
+  const activeFestival = getActiveRealWorldFestival();
   const activeVeh = progress.activeVehicleId ? VEHICLES.find((v) => v.id === progress.activeVehicleId) : null;
   const heldItem = progress.heldItemId ? CATALOG_BY_ID[progress.heldItemId] : null;
   void ghostWarning;
@@ -109,27 +118,21 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     const cy = rect.top + rect.height / 2;
     const dx = clientX - cx;
     const dy = clientY - cy;
-    const maxR = Math.max(28, rect.width * 0.4);
+    const maxR = Math.max(30, rect.width * 0.36);
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(dist, maxR);
     const ang = Math.atan2(dy, dx);
     const ox = Math.cos(ang) * clamped;
     const oy = Math.sin(ang) * clamped;
     setJoyOffset({ x: ox, y: oy });
-    onJoystickMove(ox / maxR, oy / maxR);
-  };
-
-  const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    joyPointerId.current = e.pointerId;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    updateJoyAt(e.clientX, e.clientY);
-  };
-
-  const handleJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (joyPointerId.current !== e.pointerId) return;
-    e.stopPropagation();
-    updateJoyAt(e.clientX, e.clientY);
+    const norm = clamped / maxR;
+    const deadzone = 0.08;
+    if (norm < deadzone) {
+      onJoystickMove(0, 0);
+    } else {
+      const scaled = (norm - deadzone) / (1 - deadzone);
+      onJoystickMove(Math.cos(ang) * scaled, Math.sin(ang) * scaled);
+    }
   };
 
   const resetJoy = (e?: React.PointerEvent<HTMLDivElement>) => {
@@ -144,6 +147,48 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     joyPointerId.current = null;
     setJoyOffset({ x: 0, y: 0 });
     onJoystickMove(0, 0);
+  };
+
+  useEffect(() => {
+    const clearStuck = (ev: PointerEvent) => {
+      if (joyPointerId.current === null || joyPointerId.current === ev.pointerId) {
+        joyPointerId.current = null;
+        setJoyOffset({ x: 0, y: 0 });
+        onJoystickMove(0, 0);
+      }
+    };
+    const clearOnBlur = () => {
+      joyPointerId.current = null;
+      setJoyOffset({ x: 0, y: 0 });
+      onJoystickMove(0, 0);
+    };
+    window.addEventListener('pointerup', clearStuck);
+    window.addEventListener('pointercancel', clearStuck);
+    window.addEventListener('blur', clearOnBlur);
+    return () => {
+      window.removeEventListener('pointerup', clearStuck);
+      window.removeEventListener('pointercancel', clearStuck);
+      window.removeEventListener('blur', clearOnBlur);
+    };
+  }, [onJoystickMove]);
+
+  const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    joyPointerId.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore on unsupported touch environments
+    }
+    updateJoyAt(e.clientX, e.clientY);
+  };
+
+  const handleJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (joyPointerId.current !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    updateJoyAt(e.clientX, e.clientY);
   };
 
   return (
@@ -179,6 +224,20 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             className="rounded-2xl border-2 border-sky-300 bg-sky-950/95 hover:bg-sky-900 px-4 py-2 font-lanna-ui text-xs sm:text-sm font-bold text-sky-100 shadow-2xl cursor-pointer"
           >
             🚲 กำลังปั่นจักรยาน • กดเพื่อลงจากรถ [V]
+          </button>
+        </div>
+      )}
+
+      {/* Sitting Stand-Up Pill */}
+      {isSitting && onStandUp && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+          <button
+            type="button"
+            data-testid="stand-up-btn"
+            onClick={onStandUp}
+            className="rounded-2xl border-2 border-amber-300 bg-amber-950/95 hover:bg-amber-900 px-4 py-2 font-lanna-ui text-xs sm:text-sm font-bold text-amber-100 shadow-2xl cursor-pointer"
+          >
+            🪑 กำลังนั่งพักผ่อน • กดลุกขึ้นหรือเดินต่อ
           </button>
         </div>
       )}
@@ -262,6 +321,21 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         >
           {micEnabled ? '🎙️' : '🔇🎤'}
         </button>
+        {onToggleGraphicsQuality && (
+          <button
+            type="button"
+            data-testid="gfx-quality-toggle"
+            onClick={onToggleGraphicsQuality}
+            aria-label="สลับคุณภาพกราฟิก Low/High"
+            className={`rounded-xl border px-2.5 py-1 font-lanna-ui text-xs sm:text-sm font-bold shadow cursor-pointer ${
+              (progress.graphicsQuality ?? 'high') === 'low'
+                ? 'border-emerald-400/80 bg-emerald-950/90 text-emerald-200'
+                : 'border-amber-400/80 bg-stone-950/88 text-amber-200'
+            }`}
+          >
+            {(progress.graphicsQuality ?? 'high') === 'low' ? '⚡ Low' : '✨ High'}
+          </button>
+        )}
         <button
           type="button"
           onClick={onToggleHud}
@@ -408,6 +482,79 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </div>
         )}
 
+        {/* Compact Job Schedule / Time-Slot Pill + Real-World Festival Badge */}
+        {!hudCollapsed && (
+          <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-full">
+            <button
+              type="button"
+              data-testid="hud-schedule-pill"
+              onClick={() => setShowSchedule((v) => !v)}
+              className={`rounded-lg border px-2 py-0.5 font-lanna-ui text-[10px] sm:text-[11px] font-bold shadow cursor-pointer ${
+                currentCareerShift
+                  ? currentCareerShift.open
+                    ? 'border-emerald-400/75 bg-emerald-950/88 text-emerald-200'
+                    : 'border-amber-500/65 bg-stone-950/88 text-amber-200'
+                  : 'border-amber-500/55 bg-stone-950/82 text-amber-100'
+              }`}
+            >
+              {currentCareerShift
+                ? `${currentCareerShift.open ? '🟢' : '🕒'} ${currentCareerShift.labelTh}`
+                : '🕒 ตารางกะงาน'}
+            </button>
+            {activeFestival && (
+              <span
+                data-testid="hud-festival-badge"
+                className="rounded-lg border px-2 py-0.5 font-lanna-ui text-[10px] sm:text-[11px] font-bold text-white shadow"
+                style={{ borderColor: activeFestival.accentHex, backgroundColor: 'rgba(20, 14, 18, 0.85)' }}
+              >
+                {activeFestival.badgeIcon} {activeFestival.nameTh}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Expandable Compact Shift Schedule Card */}
+        {!hudCollapsed && showSchedule && (
+          <div
+            data-testid="hud-schedule-drawer"
+            className="pointer-events-auto w-[92vw] max-w-md max-h-[42dvh] overflow-y-auto lanna-scroll rounded-2xl border border-amber-400/75 p-3 shadow-2xl space-y-1.5"
+            style={{ backgroundColor: 'rgba(20, 12, 8, 0.94)' }}
+          >
+            <div className="flex items-center justify-between border-b border-amber-500/30 pb-1.5 mb-1">
+              <span className="font-lanna-ui text-xs font-bold text-amber-300">
+                🕒 ตารางเวลากะงาน ({formatGameTimeTh(progress.gameMinutes)})
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSchedule(false)}
+                className="rounded-md bg-stone-800 px-2 py-0.5 font-lanna-ui text-[10px] text-amber-100 cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
+            {CAREERS.map((c) => {
+              const st = isCareerOpenNow(c, progress.gameMinutes);
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-stone-900/80 px-2.5 py-1 text-[11px] font-lanna-ui"
+                >
+                  <span className="text-amber-100 truncate">
+                    {c.badgeIcon} {c.nameTh}
+                  </span>
+                  <span
+                    className={`shrink-0 font-bold tabular-nums ${
+                      st.open ? 'text-emerald-300' : 'text-stone-400'
+                    }`}
+                  >
+                    {st.open ? 'เปิดรับงาน' : 'พักกะ'} {c.shiftWindowTh}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Cold-Water Swimming Badge */}
         {isSwimming && !hudCollapsed && (
           <div className="pointer-events-none">
@@ -456,7 +603,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         </div>
       )}
 
-      {/* Responsive Multi-Touch Virtual Joystick (Default ON, Bottom-Left) */}
+      {/* Responsive Multi-Touch Virtual Joystick (Generous Grab Zone + Window Failsafe) */}
       {showJoystick && (
         <div
           ref={joyRef}
@@ -465,14 +612,18 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           onPointerMove={handleJoyMove}
           onPointerUp={resetJoy}
           onPointerCancel={resetJoy}
-          className="fixed bottom-16 sm:bottom-20 left-3 sm:left-5 z-30 w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-amber-400/75 flex items-center justify-center pointer-events-auto touch-none shadow-xl"
-          style={{ backgroundColor: 'rgba(20, 11, 7, 0.56)' }}
+          className="fixed bottom-14 sm:bottom-16 left-2 sm:left-4 z-30 p-3 pointer-events-auto touch-none flex items-center justify-center"
         >
-          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-amber-300/30 pointer-events-none flex items-center justify-center">
-            <div
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-amber-400 border-2 border-white shadow-lg pointer-events-none"
-              style={{ transform: `translate(${joyOffset.x}px, ${joyOffset.y}px)` }}
-            />
+          <div
+            className="w-28 h-28 sm:w-32 sm:h-32 rounded-full border-2 border-amber-400/80 flex items-center justify-center shadow-2xl pointer-events-none"
+            style={{ backgroundColor: 'rgba(20, 11, 7, 0.52)' }}
+          >
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-amber-300/35 flex items-center justify-center">
+              <div
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white shadow-lg"
+                style={{ transform: `translate(${joyOffset.x}px, ${joyOffset.y}px)` }}
+              />
+            </div>
           </div>
         </div>
       )}
@@ -596,12 +747,12 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         }`}
         style={{ backgroundColor: 'rgba(20, 11, 7, 0.86)' }}
       >
-        <div className="flex flex-nowrap items-center justify-start gap-1 overflow-x-auto lanna-scroll">
+        <div className="flex flex-nowrap items-center justify-start gap-0.5 overflow-x-auto lanna-scroll">
           <button
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('wardrobe')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-amber-100"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
           >
             {t.wardrobeBtn}
           </button>
@@ -609,7 +760,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('catalog')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-amber-100"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
           >
             {t.catalogBtn}
           </button>
@@ -617,16 +768,25 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('career')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-amber-100"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
           >
             {t.careerBtn}
+          </button>
+          <button
+            type="button"
+            data-testid="dock-bank-btn"
+            tabIndex={hudCollapsed ? -1 : 0}
+            onClick={() => onOpenModal('bank')}
+            className="shrink-0 whitespace-nowrap rounded-lg border border-emerald-400/70 bg-emerald-950/90 hover:bg-emerald-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-emerald-100 cursor-pointer"
+          >
+            🏦 ธนาคาร
           </button>
           <button
             type="button"
             data-testid="dock-dealership-btn"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('dealership')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-amber-100"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
           >
             🚗 รถ ({progress.ownedVehicles.length}/5)
           </button>
@@ -634,7 +794,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('music')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-amber-100"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
           >
             {t.musicBtn}
           </button>
@@ -643,16 +803,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             data-testid="dock-friends-btn"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('friends')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-sky-400/65 bg-sky-950/90 hover:bg-sky-800 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-sky-100 cursor-pointer"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-sky-400/65 bg-sky-950/90 hover:bg-sky-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-sky-100 cursor-pointer"
           >
-            👥 เพื่อน ({progress.friends?.length ?? 0})
+            👥 ({progress.friends?.length ?? 0})
           </button>
           <button
             type="button"
             data-testid="dock-passport-btn"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('passport')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/80 bg-amber-950/90 hover:bg-amber-800 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-amber-200 cursor-pointer"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/80 bg-amber-950/90 hover:bg-amber-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-200 cursor-pointer"
           >
             🛂 พาสปอร์ต ({Object.keys(progress.passportStamps ?? {}).length}/7)
           </button>
@@ -661,7 +821,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={onCapturePhoto}
             aria-label="ถ่ายภาพบันทึก"
-            className="shrink-0 whitespace-nowrap rounded-lg border border-pink-400/70 bg-pink-950/85 hover:bg-pink-800 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-pink-100 cursor-pointer"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-pink-400/70 bg-pink-950/85 hover:bg-pink-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-pink-100 cursor-pointer"
           >
             📸 ถ่ายรูป
           </button>
@@ -669,16 +829,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onOpenModal('multiplayer')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-emerald-500/65 bg-emerald-950/90 hover:bg-emerald-800 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold text-emerald-100"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-emerald-500/65 bg-emerald-950/90 hover:bg-emerald-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-emerald-100"
           >
-            {t.multiplayerBtn} ({peerCount})
+            🌐 ({peerCount})
           </button>
           {progress.currentZone === 'waterfall' && (
             <button
               type="button"
               tabIndex={hudCollapsed ? -1 : 0}
               onClick={onToggleIncense}
-              className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1 font-lanna-ui text-[11px] sm:text-xs font-bold ${
+              className={`shrink-0 whitespace-nowrap rounded-lg border px-1.5 py-1 font-lanna-ui text-[11px] font-bold ${
                 progress.incenseLit
                   ? 'border-amber-300 bg-amber-600 text-stone-950'
                   : 'border-rose-400 bg-rose-900 text-rose-100'
@@ -691,20 +851,20 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => setShowJoystick((v) => !v)}
-            className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1 font-lanna-ui text-[11px] sm:text-xs ${
+            className={`shrink-0 whitespace-nowrap rounded-lg border px-1.5 py-1 font-lanna-ui text-[11px] ${
               showJoystick
                 ? 'border-amber-400 bg-amber-800/60 text-amber-100 font-bold'
                 : 'border-amber-600/50 bg-stone-900 text-amber-200'
             }`}
           >
-            {t.joystickBtn}
+            🕹️
           </button>
           <button
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onZoom(-2.5)}
             aria-label={t.zoomInAria}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs text-amber-200"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-1.5 py-1 font-lanna-ui text-[11px] text-amber-200"
           >
             🔍+
           </button>
@@ -713,7 +873,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={() => onZoom(2.5)}
             aria-label={t.zoomOutAria}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs text-amber-200"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-1.5 py-1 font-lanna-ui text-[11px] text-amber-200"
           >
             🔍-
           </button>
@@ -721,7 +881,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             type="button"
             tabIndex={hudCollapsed ? -1 : 0}
             onClick={onResetCamera}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-2 py-1 font-lanna-ui text-[11px] sm:text-xs text-amber-200"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-1.5 py-1 font-lanna-ui text-[11px] text-amber-200"
           >
             🎯
           </button>

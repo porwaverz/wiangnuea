@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LANNA_TRACKS } from '../audio/lannaSynth';
 import { CATALOG_BY_ID, CATALOG_ITEMS } from './catalog';
 import { UI_LOCALE } from './localization';
-import { CAREERS, SIAMSIE_FORTUNES, STALLS, STAR_FAIR_PRIZES, TRAIN_STATIONS, VEHICLES, ZONES } from './worldData';
+import { CAREERS, CHECKIN_PRESETS, MAIN_TRAIN_HUBS, SIAMSIE_FORTUNES, STALLS, STAR_FAIR_PRIZES, TRAIN_STATIONS, VEHICLES, ZONES } from './worldData';
 import {
   addPlayerXp,
   advanceGameTime,
@@ -22,24 +22,31 @@ import {
   drawStarFairPrize,
   exportSaveCode,
   getActiveQuestGuide,
+  getActiveRealWorldFestival,
   getCareerDisplayLabel,
   getCatalogStats,
   getCuratedHairstyles,
   getMatchedScenicPhotoQuests,
   getMoodMetaTh,
+  getObservatorySeasonalReward,
+  getPassportObjectives,
   getTimePhase,
   getTrainStationStatus,
   getWeatherNotificationTh,
   giveGiftToNpc,
   importSaveCode,
+  IN_GAME_MINUTES_PER_REAL_SEC,
   isBoatRentalOpen,
+  isCareerOpenNow,
   isDealershipOpen,
   isZoneAccessible,
   MAX_LEVEL,
+  processPayment,
   recordActivityCompletion,
   selectBestInteractableTarget,
   sellOwnStallItem,
   toggleTrophyOnShelf,
+  transferBankFunds,
   triggerNpcAnger,
   updateWardrobePiece,
 } from './rules';
@@ -107,11 +114,13 @@ test('zone accessibility enforces Morning Market 04:00-08:30, Night Market 15:00
   assert.equal(isZoneAccessible('village', 12 * 60, 'heavy_rain').allowed, true);
 });
 
-test('brisk day/night clock runs 1 real sec = 75 game secs and moonlit nights occur 18:30-04:00', () => {
-  const res = advanceGameTime(1432, 1, 'winter', 10); // +12.5 mins -> 1444.5 -> day 2, 00:04.5
+test('hybrid day/night clock runs 1 full day in ~38.4 real minutes (within 24-48m) and moonlit nights occur 18:30-04:00', () => {
+  const realMinutesPerDay = (1440 / IN_GAME_MINUTES_PER_REAL_SEC) / 60;
+  assert.ok(realMinutesPerDay >= 24 && realMinutesPerDay <= 48, `Expected 24-48 real min/day, got ${realMinutesPerDay}`);
+  const res = advanceGameTime(1435, 1, 'winter', 16); // +10 mins -> 1445 -> day 2, 00:05
   assert.equal(res.wrappedDay, true);
   assert.equal(res.dayCount, 2);
-  assert.ok(Math.abs(res.gameMinutes - 4.5) < 0.01);
+  assert.ok(Math.abs(res.gameMinutes - 5) < 0.01);
 
   const sunset = getTimePhase(17.75 * 60);
   assert.equal(sunset.phase, 'sunset');
@@ -330,14 +339,19 @@ test('game starts in bright daytime morning, Siamsie has 28 fortunes, and Star F
   assert.ok(CATALOG_BY_ID[drawn.itemId]);
 });
 
-test('connected train network places a station in every zone including Waterfall and enforces weather/hours', () => {
+test('connected train network simplifies to 3 clean Northern hub names and enforces weather/hours', () => {
+  assert.equal(MAIN_TRAIN_HUBS.length, 3);
+  const hubNames = MAIN_TRAIN_HUBS.map((h) => h.stationNameTh);
+  assert.ok(hubNames.includes('สถานีเวียงเก่า'));
+  assert.ok(hubNames.includes('สถานีโฮมสเตย์ริมน้ำ'));
+  assert.ok(hubNames.includes('สถานีดอยหมอก'));
+
   const zoneIds = Object.keys(ZONES) as Array<keyof typeof ZONES>;
   for (const zid of zoneIds) {
     const st = TRAIN_STATIONS[zid];
     assert.ok(st, `Missing train station for zone ${zid}`);
-    assert.ok(st.stationNameTh.includes('สถานีรถไฟ'));
+    assert.ok(st.stationNameTh.startsWith('สถานี'));
   }
-  assert.ok(TRAIN_STATIONS.waterfall.stationNameTh.includes('น้ำตก'));
 
   const okWaterfall = getTrainStationStatus('waterfall', 'village', 10 * 60, 'clear');
   assert.equal(okWaterfall.allowed, true);
@@ -419,3 +433,83 @@ test('progression caps at MAX_LEVEL 30, save code round-trips cleanly, New Life 
   assert.ok(afterRain.some((q) => q.id === 'pq_after_rain'));
 });
 
+test('job schedules, real-world festival sync, Observatory seasonal wearables, and check-in presets', () => {
+  assert.ok(CAREERS.every((c) => c.shiftWindowTh.length > 0 && c.shiftLabelTh.length > 0));
+  const morningArtist = CAREERS.find((c) => c.id === 'artist_silver')!;
+  assert.equal(isCareerOpenNow(morningArtist, 6 * 60).open, true);
+  assert.equal(isCareerOpenNow(morningArtist, 18 * 60).open, false);
+
+  const nightExplorer = CAREERS.find((c) => c.id === 'treasure_explorer')!;
+  assert.equal(isCareerOpenNow(nightExplorer, 22 * 60).open, true);
+  assert.equal(isCareerOpenNow(nightExplorer, 12 * 60).open, false);
+
+  assert.equal(getActiveRealWorldFestival(new Date('2026-11-15'))?.id, 'fest_yipeng');
+  assert.equal(getActiveRealWorldFestival(new Date('2026-04-14'))?.id, 'fest_songkran');
+  assert.equal(getActiveRealWorldFestival(new Date('2026-12-20'))?.id, 'fest_winter_mist');
+  assert.equal(getActiveRealWorldFestival(new Date('2026-07-10')), null);
+
+  for (const s of ['summer', 'rainy', 'winter'] as const) {
+    const rw = getObservatorySeasonalReward(s);
+    assert.ok(CATALOG_BY_ID[rw.itemId], `Missing seasonal wearable item: ${rw.itemId}`);
+    assert.equal(CATALOG_BY_ID[rw.itemId].price, 0);
+  }
+
+  assert.equal(CHECKIN_PRESETS.length, 4);
+  for (const p of CHECKIN_PRESETS) {
+    assert.ok(CATALOG_BY_ID[p.wardrobe.topId]);
+    assert.ok(CATALOG_BY_ID[p.wardrobe.hairStyleId]);
+    assert.ok(CAREERS.some((c) => c.id === p.careerId));
+  }
+});
+
+test('economy helpers support cash/card/scan payment, bank transfers, and passport objective tracker', () => {
+  const prog = createInitialProgress('china', 'อาหมิง');
+  assert.equal(prog.bankBalance, 1200);
+  assert.equal(prog.cardBalance, 400);
+  assert.equal(prog.cardActive, true);
+  assert.equal(prog.graphicsQuality, 'high');
+
+  const cashOk = processPayment(prog, 150, 'cash');
+  assert.equal(cashOk.ok, true);
+  assert.equal(cashOk.next.baht, 700);
+
+  const cardOk = processPayment(cashOk.next, 250, 'card');
+  assert.equal(cardOk.ok, true);
+  assert.equal(cardOk.next.cardBalance, 150);
+
+  const cardFrozen = processPayment({ ...prog, cardActive: false }, 50, 'card');
+  assert.equal(cardFrozen.ok, false);
+
+  const scanOk = processPayment(cardOk.next, 500, 'scan');
+  assert.equal(scanOk.ok, true);
+  assert.equal(scanOk.next.bankBalance, 700);
+
+  const scanFail = processPayment(scanOk.next, 9999, 'scan');
+  assert.equal(scanFail.ok, false);
+
+  const dep = transferBankFunds(prog, 'deposit', 200);
+  assert.equal(dep.ok, true);
+  assert.equal(dep.next.baht, 650);
+  assert.equal(dep.next.bankBalance, 1400);
+
+  const wd = transferBankFunds(dep.next, 'withdraw', 100);
+  assert.equal(wd.ok, true);
+  assert.equal(wd.next.baht, 750);
+  assert.equal(wd.next.bankBalance, 1300);
+
+  const topup = transferBankFunds(wd.next, 'topup_card', 300);
+  assert.equal(topup.ok, true);
+  assert.equal(topup.next.bankBalance, 1000);
+  assert.equal(topup.next.cardBalance, 700);
+
+  const back = transferBankFunds(topup.next, 'card_to_bank', 200);
+  assert.equal(back.ok, true);
+  assert.equal(back.next.cardBalance, 500);
+  assert.equal(back.next.bankBalance, 1200);
+
+  const objs = getPassportObjectives(back.next);
+  assert.ok(objs.length >= 5);
+  assert.ok(objs.some((o) => o.id === 'obj_stamps'));
+  assert.ok(objs.some((o) => o.id === 'obj_observatory'));
+  assert.ok(objs.some((o) => o.id === 'obj_bank' && o.done));
+});

@@ -110,6 +110,11 @@ const CURATED_ITEMS: CatalogItem[] = [
   { id: 'acc_glasses', nameTh: 'แว่นตากลมวินเทจ + ผ้าใบ', category: 'shoes_acc', price: 110, colorHex: '#1f2937', descriptionTh: 'แว่นตาทรงกลมสุดคิวท์สำหรับนักสำรวจเมืองเก่า', rarity: 'common' },
   { id: 'acc_hat_straw', nameTh: 'หมวกสานปีกกว้างผูกโบ', category: 'shoes_acc', price: 120, colorHex: '#eab308', descriptionTh: 'หมวกสานกันแดดสวยเก๋เวลาเดินเก็บชาและสตรอว์เบอร์รี', rarity: 'common' },
   { id: 'acc_scarf', nameTh: 'ผ้าพันคอไหมพรมทอมือรับลมหนาว', category: 'shoes_acc', price: 135, colorHex: '#be123c', descriptionTh: 'ผ้าพันคออุ่นๆ สะบัดพลิ้วบนยอดดอยทะเลหมอก', rarity: 'rare' },
+
+  // Seasonal Secret Wearable Items (รางวัลลับจากหอดูดาวประจำฤดู — ไม่มีวางขาย)
+  { id: 'secret_summer_hat', nameTh: 'หมวกสานสุริยะลับเฉพาะฤดูร้อน', category: 'shoes_acc', price: 0, colorHex: '#f59e0b', descriptionTh: 'ของสวมใส่ลับประจำฤดูร้อนจากหอดูดาวเวียงเหนือ ประดับลวดลายสุริยะทองคำ', rarity: 'legendary' },
+  { id: 'secret_rainy_scarf', nameTh: 'ผ้าคลุมไหล่สายฝนดาราฤดูฝน', category: 'shoes_acc', price: 0, colorHex: '#0284c7', descriptionTh: 'ของสวมใส่ลับประจำฤดูฝนจากหอดูดาวเวียงเหนือ สีครามระยิบดั่งฟ้ายามฝนซา', rarity: 'legendary' },
+  { id: 'secret_winter_scarf', nameTh: 'ผ้าพันคอทางช้างเผือกฤดูหนาว', category: 'shoes_acc', price: 0, colorHex: '#6366f1', descriptionTh: 'ของสวมใส่ลับประจำฤดูหนาวจากหอดูดาวเวียงเหนือ ทอประกายดาราใต้แสงจันทร์', rarity: 'legendary' },
 ];
 
 // Procedural generator to guarantee a rich, authentic 1,000+ item catalog

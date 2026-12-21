@@ -99,6 +99,10 @@ export interface CareerDef {
   zoneHint: ZoneId;
   miniGameId: MiniGameId;
   badgeIcon: string;
+  openHour: number;
+  closeHour: number;
+  shiftLabelTh: string;
+  shiftWindowTh: string;
 }
 
 export type MiniGameId =
@@ -257,6 +261,24 @@ export interface PlayerProgress {
   homestayBreakfastStage?: 'none' | 'need_ingredients' | 'bought' | 'delivered';
   showWatermark?: boolean;
   prestigeCount?: number;
+  checkinPresetId?: string;
+  seasonalWearablesUnlocked?: string[];
+  bankBalance?: number;
+  cardBalance?: number;
+  cardActive?: boolean;
+  graphicsQuality?: GraphicsQuality;
+}
+
+export type PaymentMethod = 'cash' | 'card' | 'scan';
+export type GraphicsQuality = 'low' | 'high';
+
+export interface PassportObjectiveItem {
+  id: string;
+  labelTh: string;
+  detailTh: string;
+  done: boolean;
+  progressText?: string;
+  zone?: ZoneId;
 }
 
 export type ClusterId = 'historic_city' | 'riverside_market' | 'mountain_waterfall';
@@ -347,5 +369,44 @@ export interface TrainStationDef {
   lineColorHex: string;
   fareBaht: number;
   descriptionTh: string;
+}
+
+export interface CheckinPreset {
+  id: string;
+  nameTh: string;
+  taglineTh: string;
+  badgeIcon: string;
+  origin: OriginId;
+  accentHex: string;
+  careerId: string;
+  wardrobe: WardrobeSelection;
+}
+
+export interface DailyMoodPalette {
+  id: string;
+  nameTh: string;
+  topColor: string;
+  bottomColor: string;
+  shoesAccColor: string;
+  swatchHexes: [string, string, string];
+}
+
+export interface ActiveFestivalInfo {
+  id: string;
+  nameTh: string;
+  badgeIcon: string;
+  windowLabelTh: string;
+  descTh: string;
+  accentHex: string;
+  recommendedZone: ZoneId;
+}
+
+export interface SeatDef {
+  id: string;
+  labelTh: string;
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
 }
 
