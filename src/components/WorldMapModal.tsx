@@ -24,50 +24,50 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
   const currentStation = TRAIN_STATIONS[currentZone];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ backgroundColor: 'rgba(10, 6, 4, 0.90)' }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ backgroundColor: 'rgba(6, 18, 28, 0.90)' }}>
       <div
-        className="w-full max-w-5xl max-h-[90vh] overflow-y-auto lanna-scroll rounded-3xl border-2 border-amber-400 p-5 sm:p-6 md:p-8 shadow-2xl"
-        style={{ backgroundColor: 'rgba(26, 15, 9, 0.99)' }}
+        className="w-full max-w-5xl max-h-[90vh] overflow-y-auto lanna-scroll rounded-3xl border-2 border-teal-400 p-5 sm:p-6 md:p-8 shadow-2xl"
+        style={{ backgroundColor: 'rgba(10, 26, 40, 0.99)' }}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-500/40 pb-4 mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-teal-500/40 pb-4 mb-4">
           <div>
-            <h2 className="font-lanna-title text-2xl sm:text-3xl md:text-4xl font-bold text-amber-300">
+            <h2 className="font-lanna-title text-2xl sm:text-3xl md:text-4xl font-bold text-teal-300">
               {t.title}
             </h2>
-            <p className="font-lanna-body text-base sm:text-lg text-amber-100/90">
+            <p className="font-lanna-body text-base sm:text-lg text-sky-100/90">
               {t.subtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="self-start sm:self-auto shrink-0 rounded-xl border-2 border-amber-400 bg-stone-900 hover:bg-amber-800 px-5 py-2 font-lanna-ui text-lg sm:text-xl font-bold text-amber-100 cursor-pointer"
+            className="self-start sm:self-auto shrink-0 rounded-xl border-2 border-teal-400 bg-slate-900 hover:bg-teal-800 px-5 py-2 font-lanna-ui text-lg sm:text-xl font-bold text-sky-100 cursor-pointer"
           >
             {t.closeBtn}
           </button>
         </div>
 
-        {/* Connected 3-Hub Northern Lanna Railway Route Banner */}
-        <div className="mb-5 rounded-2xl border-2 border-amber-500/60 bg-stone-950/85 p-4 space-y-2.5">
+        {/* Connected Andaman BTS & Gulf MRT Route Banner */}
+        <div className="mb-5 rounded-2xl border-2 border-teal-500/60 bg-slate-950/85 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-lanna-ornate text-lg sm:text-xl font-bold text-amber-300">
-              🚂 รถไฟสายเหนือเชื่อม ๓ ชุมทางหลัก
+            <div className="font-lanna-ornate text-lg sm:text-xl font-bold text-teal-300">
+              🚇 BTS ลอยฟ้า (อันดามัน) ↔ MRT ใต้ดิน (อ่าวไทย)
             </div>
             <span className="rounded-lg border border-emerald-400/60 bg-emerald-950/70 px-3 py-1 font-lanna-ui text-xs sm:text-sm font-bold text-emerald-200">
               สถานีใกล้สุด: {currentStation.stationNameTh}
             </span>
           </div>
           <div className="flex items-center justify-between relative px-4 pt-2 pb-1">
-            <div className="absolute left-12 right-12 top-5 h-1.5 rounded-full bg-amber-500/50" />
+            <div className="absolute left-12 right-12 top-5 h-1.5 rounded-full bg-teal-500/50" />
             {MAIN_TRAIN_HUBS.map((hub) => {
               const isHere = hub.servedZones.includes(currentZone);
               return (
                 <div key={hub.hubId} className="relative z-10 flex flex-col items-center gap-1 w-1/3 text-center">
                   <span
-                    className={`w-6 h-6 rounded-full border-2 ${isHere ? 'border-white scale-115' : 'border-amber-200'}`}
+                    className={`w-6 h-6 rounded-full border-2 ${isHere ? 'border-white scale-115' : 'border-sky-200'}`}
                     style={{ backgroundColor: hub.accentHex }}
                   />
-                  <span className={`font-lanna-ui text-xs font-bold leading-tight ${isHere ? 'text-amber-300' : 'text-amber-100/85'}`}>
+                  <span className={`font-lanna-ui text-xs font-bold leading-tight ${isHere ? 'text-teal-300' : 'text-sky-100/85'}`}>
                     {hub.stationNameTh}
                   </span>
                 </div>

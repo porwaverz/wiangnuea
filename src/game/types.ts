@@ -47,7 +47,8 @@ export type HeldItemVisual =
   | 'bamboo_rice'
   | 'amulet'
   | 'postcard'
-  | 'lost_camera';
+  | 'lost_camera'
+  | 'flowers';
 
 export type ItemCategory =
   | 'food'
@@ -267,10 +268,28 @@ export interface PlayerProgress {
   cardBalance?: number;
   cardActive?: boolean;
   graphicsQuality?: GraphicsQuality;
+  checkinCareerId?: string | null;
+  pickedFlowers?: Record<string, number>;
+  foundHomestayItems?: string[];
+  mysteryCluesFound?: string[];
+  paymentHistory?: PaymentHistoryEntry[];
 }
 
 export type PaymentMethod = 'cash' | 'card' | 'scan';
 export type GraphicsQuality = 'low' | 'high';
+export type ConvenienceShelfZone = 'dessert' | 'savory' | 'drinks' | 'essentials';
+export type RemoteAvatarAction = 'idle' | 'walk' | 'jump' | 'crouch' | 'dance' | 'drive' | 'sit';
+export type MicState = 'off' | 'on' | 'muted' | 'error';
+
+export interface PaymentHistoryEntry {
+  id: string;
+  labelTh: string;
+  method: PaymentMethod;
+  baseAmount: number;
+  feeBaht: number;
+  totalAmount: number;
+  ts: number;
+}
 
 export interface PassportObjectiveItem {
   id: string;
@@ -334,6 +353,9 @@ export interface RemoteAvatarState {
   emote?: string;
   chatMsg?: string;
   chatExpiry?: number;
+  action?: RemoteAvatarAction;
+  micState?: MicState;
+  isSpeaking?: boolean;
 }
 
 export interface SiamsieFortune {

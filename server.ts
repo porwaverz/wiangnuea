@@ -22,6 +22,9 @@ interface PlayerStateMsg {
   emote?: string;
   chatMsg?: string;
   chatExpiry?: number;
+  action?: string;
+  micState?: string;
+  isSpeaking?: boolean;
 }
 
 interface HouseClaimRecord {
@@ -40,18 +43,19 @@ interface Room {
 
 const rooms = new Map<string, Room>();
 
+const SHARED_ROOM_CODE = 'WIANGNUEA-MAIN';
+
 function ensurePublicRoom(): Room {
-  const code = 'LANNA-01';
-  let room = rooms.get(code);
+  let room = rooms.get(SHARED_ROOM_CODE);
   if (!room) {
     room = {
-      code,
-      nameTh: 'เซิร์ฟเวอร์กลาง: เวียงเหนือ (สาธารณะ)',
+      code: SHARED_ROOM_CODE,
+      nameTh: 'ห้องรวมออนไลน์: เวียงเหนือ (wiangnuea-main)',
       isPublic: true,
       clients: new Map(),
       houseClaims: new Map(),
     };
-    rooms.set(code, room);
+    rooms.set(SHARED_ROOM_CODE, room);
   }
   return room;
 }
@@ -98,10 +102,11 @@ async function startServer() {
       try {
         const msg = JSON.parse(String(data));
         if (msg.type === 'join') {
-          const requestedCode = String(msg.roomCode || 'LANNA-01')
+          const rawCode = String(msg.roomCode || SHARED_ROOM_CODE)
             .trim()
             .toUpperCase()
-            .slice(0, 12);
+            .slice(0, 20);
+          const requestedCode = rawCode === 'LANNA-01' || rawCode === 'WIANGNUEA-MAIN' ? SHARED_ROOM_CODE : rawCode;
           if (joinedRoom) {
             joinedRoom.clients.delete(clientId);
             broadcastToRoom(joinedRoom, { type: 'player_left', id: clientId });
@@ -134,6 +139,9 @@ async function startServer() {
             wardrobe: msg.wardrobe || {},
             heldVisual: String(msg.heldVisual || 'none'),
             activeVehicleId: msg.activeVehicleId ?? null,
+            action: String(msg.action || 'idle'),
+            micState: String(msg.micState || 'off'),
+            isSpeaking: Boolean(msg.isSpeaking),
           };
 
           room.clients.set(clientId, { ws, player: initialPlayer });
@@ -171,6 +179,9 @@ async function startServer() {
             activeVehicleId: msg.activeVehicleId ?? null,
             name: String(msg.name ?? entry.player.name),
             dogName: msg.dogName ? String(msg.dogName).slice(0, 20) : entry.player.dogName,
+            action: msg.action ? String(msg.action).slice(0, 16) : entry.player.action,
+            micState: msg.micState ? String(msg.micState).slice(0, 12) : entry.player.micState,
+            isSpeaking: typeof msg.isSpeaking === 'boolean' ? msg.isSpeaking : entry.player.isSpeaking,
           };
           broadcastToRoom(joinedRoom, { type: 'player_state', player: entry.player }, clientId);
         } else if (msg.type === 'chat' && joinedRoom) {
@@ -217,6 +228,21 @@ async function startServer() {
             },
             clientId,
           );
+        } else if (
+          (msg.type === 'rtc_offer' || msg.type === 'rtc_answer' || msg.type === 'rtc_ice') &&
+          joinedRoom
+        ) {
+          const targetId = String(msg.targetId || '');
+          const target = joinedRoom.clients.get(targetId);
+          if (target && target.ws.readyState === WebSocket.OPEN) {
+            target.ws.send(
+              JSON.stringify({
+                type: msg.type,
+                fromId: clientId,
+                payload: msg.payload,
+              }),
+            );
+          }
         }
       } catch {
         // Ignore malformed socket frames

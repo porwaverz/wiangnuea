@@ -70,9 +70,75 @@ export const MiniGamesModal: React.FC<MiniGamesModalProps> = ({
   const [heroHp, setHeroHp] = useState(100);
   const [duelLog, setDuelLog] = useState('ขุนศึกคำรณชักดาบโบราณ! กดโจมตีหรือยกโล่เพื่อพิชิตชัย');
 
-  // 6. Night Market Singer Audition
+  // 6. Night Market Singer Audition (with optional real Web Audio API mic meter)
   const [singStage, setSingStage] = useState(0);
   const [singScore, setSingScore] = useState(0);
+  const [auditionMicActive, setAuditionMicActive] = useState(false);
+  const [auditionMicLevel, setAuditionMicLevel] = useState(0);
+  const [auditionMicError, setAuditionMicError] = useState<string | null>(null);
+  const auditionStreamRef = useRef<MediaStream | null>(null);
+  const auditionRafRef = useRef<number | null>(null);
+  const auditionAudioCtxRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (auditionRafRef.current) cancelAnimationFrame(auditionRafRef.current);
+      if (auditionStreamRef.current) {
+        for (const t of auditionStreamRef.current.getTracks()) t.stop();
+        auditionStreamRef.current = null;
+      }
+      if (auditionAudioCtxRef.current) {
+        void auditionAudioCtxRef.current.close().catch(() => {});
+        auditionAudioCtxRef.current = null;
+      }
+    };
+  }, []);
+
+  const toggleAuditionMic = async () => {
+    if (auditionMicActive) {
+      if (auditionRafRef.current) cancelAnimationFrame(auditionRafRef.current);
+      if (auditionStreamRef.current) {
+        for (const t of auditionStreamRef.current.getTracks()) t.stop();
+        auditionStreamRef.current = null;
+      }
+      if (auditionAudioCtxRef.current) {
+        void auditionAudioCtxRef.current.close().catch(() => {});
+        auditionAudioCtxRef.current = null;
+      }
+      setAuditionMicActive(false);
+      setAuditionMicLevel(0);
+      return;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setAuditionMicError('อุปกรณ์นี้ไม่รองรับไมค์ในเบราว์เซอร์ — ใช้ปุ่มกดร้องเพลงด้านล่างแทนได้เลย');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      auditionStreamRef.current = stream;
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      auditionAudioCtxRef.current = ctx;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      const src = ctx.createMediaStreamSource(stream);
+      src.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      setAuditionMicError(null);
+      setAuditionMicActive(true);
+      const tick = () => {
+        analyser.getByteFrequencyData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i];
+        const avg = Math.min(100, Math.round((sum / Math.max(1, data.length)) * 1.45));
+        setAuditionMicLevel(avg);
+        auditionRafRef.current = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {
+      setAuditionMicError('ไม่สามารถเปิดไมค์ได้ (กรุณาอนุญาตสิทธิ์ไมค์หรือใช้ปุ่มกดร้องเพลงแทน)');
+    }
+  };
 
   // 7. Cute Lanna Rhythm Game (สะล้อ-ซึง)
   const [rhythmActive, setRhythmActive] = useState(false);
@@ -810,6 +876,33 @@ export const MiniGamesModal: React.FC<MiniGamesModalProps> = ({
             </p>
             {singStage < 3 ? (
               <div className="space-y-3">
+                {/* Real Web Audio API Mic Meter + Graceful Fallback */}
+                <div className="rounded-2xl border border-amber-500/45 bg-stone-950/80 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-lanna-ui text-xs font-bold text-amber-200">
+                      🎙️ มิเตอร์วัดเสียงร้องสด {auditionMicActive ? `(${auditionMicLevel}%)` : '(โหมดสำรองพร้อมใช้)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void toggleAuditionMic()}
+                      className={`rounded-lg px-3 py-1 font-lanna-ui text-xs font-bold cursor-pointer ${
+                        auditionMicActive ? 'bg-emerald-500 text-stone-950' : 'bg-stone-800 border border-amber-500/60 text-amber-100'
+                      }`}
+                    >
+                      {auditionMicActive ? 'ปิดไมค์วัดเสียง' : 'เปิดไมค์ร้องสด'}
+                    </button>
+                  </div>
+                  <div className="h-3 w-full rounded-full bg-stone-800 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-pink-500 transition-all duration-75"
+                      style={{ width: `${auditionMicActive ? auditionMicLevel : Math.min(100, singStage * 30 + 18)}%` }}
+                    />
+                  </div>
+                  {auditionMicError && (
+                    <p className="font-lanna-ui text-[11px] text-amber-300">{auditionMicError}</p>
+                  )}
+                </div>
+
                 <div className="rounded-2xl border border-pink-400/60 bg-pink-950/35 p-4 font-lanna-ornate text-2xl text-pink-200">
                   {singStage === 0 && '🎶 ท่อนที่ ๑: "ล่องแม่ปิงยามค่ำ... ชมโคมยี่เป็งส่องฟ้า"'}
                   {singStage === 1 && '🎶 ท่อนที่ ๒: "ซึงสะล้อคลอเคลีย... เวียงเหนือแสนม่วนใจ๋"'}
@@ -820,10 +913,11 @@ export const MiniGamesModal: React.FC<MiniGamesModalProps> = ({
                     type="button"
                     onClick={() => {
                       lannaAudio.playRhythmNote(singStage);
-                      setSingScore((s) => s + 100);
+                      const micBonus = auditionMicActive && auditionMicLevel >= 25 ? 40 : 0;
+                      setSingScore((s) => s + 100 + micBonus);
                       setSingStage((st) => st + 1);
                     }}
-                    className="rounded-2xl bg-pink-600 hover:bg-pink-500 py-3.5 font-lanna-ornate text-xl font-bold text-white"
+                    className="rounded-2xl bg-pink-600 hover:bg-pink-500 py-3.5 font-lanna-ornate text-xl font-bold text-white cursor-pointer"
                   >
                     🎤 ร้องเอื้อนเสียงใสเต็มพลัง!
                   </button>
@@ -834,7 +928,7 @@ export const MiniGamesModal: React.FC<MiniGamesModalProps> = ({
                       setSingScore((s) => s + 80);
                       setSingStage((st) => st + 1);
                     }}
-                    className="rounded-2xl border border-amber-400 bg-amber-600 hover:bg-amber-500 py-3.5 font-lanna-ornate text-xl font-bold text-stone-950"
+                    className="rounded-2xl border border-amber-400 bg-amber-600 hover:bg-amber-500 py-3.5 font-lanna-ornate text-xl font-bold text-stone-950 cursor-pointer"
                   >
                     🎵 คลอจังหวะพร้อมโบกมือผู้ชม
                   </button>

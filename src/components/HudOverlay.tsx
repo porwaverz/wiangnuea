@@ -1,9 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CATALOG_BY_ID } from '../game/catalog';
 import { UI_LOCALE } from '../game/localization';
-import { formatGameTimeTh, getActiveRealWorldFestival, getCareerDisplayLabel, getMoodMetaTh, getTimePhase, isCareerOpenNow, QuestWaypointInfo } from '../game/rules';
+import {
+  formatGameTimeTh,
+  getActiveRealWorldFestival,
+  getCareerDisplayLabel,
+  getMoodMetaTh,
+  getTimePhase,
+  isCareerOpenNow,
+  QuestWaypointInfo,
+} from '../game/rules';
 import { PlayerProgress, WeatherType, ZoneId } from '../game/types';
-import { CAREERS, VEHICLES, ZONES } from '../game/worldData';
+import { VEHICLES, ZONES } from '../game/worldData';
 import { ProjectedLabel } from '../three/engine';
 import { InteractableTarget } from '../three/zoneBuilders';
 import { useProcessedSignature } from '../utils/signature';
@@ -29,18 +37,42 @@ interface HudOverlayProps {
   onToggleQuestGuide: () => void;
   onTravelQuestZone: (zone: ZoneId) => void;
   onInteract: (target: InteractableTarget) => void;
-  onOpenModal: (modal: 'map' | 'wardrobe' | 'catalog' | 'career' | 'multiplayer' | 'music' | 'pause' | 'dealership' | 'friends' | 'bike_rental' | 'passport' | 'bank') => void;
+  onOpenModal: (
+    modal:
+      | 'map'
+      | 'wardrobe'
+      | 'catalog'
+      | 'career'
+      | 'multiplayer'
+      | 'music'
+      | 'pause'
+      | 'dealership'
+      | 'friends'
+      | 'bike_rental'
+      | 'passport'
+      | 'bank'
+      | 'globe'
+      | 'how_to_play',
+  ) => void;
   weatherBanner: string | null;
   micEnabled: boolean;
+  micSpeaking?: boolean;
   onToggleMic: () => void;
   onCapturePhoto: () => void;
   ridingBicycle?: boolean;
   onDismountBicycle?: () => void;
   onToggleVehicleMount: () => void;
+  onExitVehicleSafely?: () => void;
   onToggleEngineStart: () => void;
   onDriveControl: (patch: Partial<{ forward: boolean; back: boolean; left: boolean; right: boolean }>) => void;
   onToggleHeadlights: () => void;
   onHonkHorn: () => void;
+  onJump?: () => void;
+  onToggleCrouch?: () => void;
+  onToggleDance?: () => void;
+  onAvatarQuickAction?: () => void;
+  activeFairRide?: 'ferris' | 'carousel' | null;
+  onExitFairRide?: () => void;
   onDropHeldItem: () => void;
   onToggleWeather: (w: WeatherType) => void;
   onToggleIncense: () => void;
@@ -49,12 +81,26 @@ interface HudOverlayProps {
   onJoystickMove: (x: number, y: number) => void;
   onToggleMute: () => void;
   onToggleGraphicsQuality?: () => void;
+  onResetGame?: () => void;
+  closingWarnings?: string[];
+  passportNote?: string | null;
+  showWelcomeBanner?: boolean;
+  onDismissWelcomeBanner?: () => void;
+  voiceCaption?: string | null;
 }
 
+/**
+ * v11 Minimal Mobile HUD (Google AI Studio Edition):
+ * - Top-Left: 1 ultra-compact chip (Location + Money).
+ * - Top-Right: strictly 3 buttons (🌐 Online, 🎙️/💬 Mic, ☰ Unified Menu).
+ * - Bottom-Left: Virtual Joystick.
+ * - Bottom-Right: Contextual actions only (Jump/Crouch/Dance/Eat OR high-z ลงรถ).
+ * - Bottom-Center: Single yellow [E] Interact button only when close.
+ * - Zero stacked bars or bottom dock covering the 3D scene!
+ */
 export const HudOverlay: React.FC<HudOverlayProps> = ({
   progress,
   hudCollapsed,
-  onToggleHud,
   nearbyTarget,
   labels,
   ghostWarning,
@@ -74,15 +120,23 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onOpenModal,
   weatherBanner,
   micEnabled,
+  micSpeaking = false,
   onToggleMic,
   onCapturePhoto,
   ridingBicycle = false,
   onDismountBicycle,
   onToggleVehicleMount,
+  onExitVehicleSafely,
   onToggleEngineStart,
   onDriveControl,
   onToggleHeadlights,
   onHonkHorn,
+  onJump,
+  onToggleCrouch,
+  onToggleDance,
+  onAvatarQuickAction,
+  activeFairRide = null,
+  onExitFairRide,
   onDropHeldItem,
   onToggleWeather,
   onToggleIncense,
@@ -91,9 +145,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onJoystickMove,
   onToggleMute,
   onToggleGraphicsQuality,
+  onResetGame,
+  closingWarnings = [],
+  passportNote = null,
+  showWelcomeBanner = false,
+  onDismissWelcomeBanner,
+  voiceCaption = null,
 }) => {
   const [showJoystick, setShowJoystick] = useState(true);
-  const [showSchedule, setShowSchedule] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const signature = useProcessedSignature();
   const joyRef = useRef<HTMLDivElement | null>(null);
   const joyPointerId = useRef<number | null>(null);
@@ -141,7 +202,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       try {
         e.currentTarget.releasePointerCapture?.(joyPointerId.current);
       } catch {
-        // ignore if already released
+        // ignore
       }
     }
     joyPointerId.current = null;
@@ -179,7 +240,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     try {
       e.currentTarget.setPointerCapture?.(e.pointerId);
     } catch {
-      // ignore on unsupported touch environments
+      // ignore
     }
     updateJoyAt(e.clientX, e.clientY);
   };
@@ -191,58 +252,73 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     updateJoyAt(e.clientX, e.clientY);
   };
 
+  const openFromMenu = (
+    modal:
+      | 'map'
+      | 'wardrobe'
+      | 'catalog'
+      | 'career'
+      | 'multiplayer'
+      | 'music'
+      | 'pause'
+      | 'dealership'
+      | 'friends'
+      | 'bike_rental'
+      | 'passport'
+      | 'bank'
+      | 'globe'
+      | 'how_to_play',
+  ) => {
+    setMenuOpen(false);
+    setConfirmReset(false);
+    onOpenModal(modal);
+  };
+
   return (
     <div className="fixed inset-0 z-20 pointer-events-none select-none">
-      {/* Subtle Hand-Drawn Creator Signature Preview (toggleable in Settings; always enabled on Passport & exported photos) */}
+      {/* Subtle Hand-Drawn Creator Signature Watermark (non-interactive) */}
       {(progress.showWatermark ?? true) && (
         <div
           data-testid="wavedev-watermark"
-          className="fixed bottom-12 right-3 pointer-events-none z-20 flex flex-col items-end"
-          style={{ opacity: 0.42, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.85))' }}
+          className="fixed bottom-2 left-1/2 -translate-x-1/2 pointer-events-none z-10 flex items-center"
+          style={{ opacity: 0.32 }}
         >
           {signature ? (
             <img
               src={signature.lightDataUrl}
               alt="Wavedev.studio"
-              className="h-9 sm:h-10 w-auto max-w-[140px] object-contain select-none"
+              className="h-6 sm:h-7 w-auto max-w-[110px] object-contain select-none"
               draggable={false}
             />
           ) : (
-            <span className="font-lanna-ui text-[11px] sm:text-xs font-semibold tracking-wider text-amber-100">
+            <span className="font-lanna-ui text-[10px] font-semibold tracking-wider text-amber-100">
               Wavedev.studio
             </span>
           )}
         </div>
       )}
 
-      {/* Bicycle Dismount Pill */}
-      {ridingBicycle && onDismountBicycle && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+      {/* Welcome Banner — pointer-events-none on wrapper so it never blocks controls */}
+      {showWelcomeBanner && (
+        <div
+          data-testid="welcome-signature-banner"
+          className="fixed inset-x-0 top-16 z-40 flex justify-center px-3 pointer-events-none"
+        >
           <button
             type="button"
-            onClick={onDismountBicycle}
-            className="rounded-2xl border-2 border-sky-300 bg-sky-950/95 hover:bg-sky-900 px-4 py-2 font-lanna-ui text-xs sm:text-sm font-bold text-sky-100 shadow-2xl cursor-pointer"
+            onClick={() => onDismissWelcomeBanner?.()}
+            className="pointer-events-auto flex flex-col items-center gap-0.5 rounded-2xl border border-amber-300/85 px-5 py-2.5 shadow-2xl cursor-pointer"
+            style={{ backgroundColor: 'rgba(22, 13, 8, 0.90)' }}
           >
-            🚲 กำลังปั่นจักรยาน • กดเพื่อลงจากรถ [V]
+            <h2 className="font-lanna-title text-xl sm:text-2xl font-bold text-amber-200">
+              ยินดีต้อนรับสู่เวียงเหนือ
+            </h2>
+            <span className="font-lanna-ui text-[10px] text-amber-100/75">Wavedev.studio • แตะเพื่อปิด</span>
           </button>
         </div>
       )}
 
-      {/* Sitting Stand-Up Pill */}
-      {isSitting && onStandUp && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
-          <button
-            type="button"
-            data-testid="stand-up-btn"
-            onClick={onStandUp}
-            className="rounded-2xl border-2 border-amber-300 bg-amber-950/95 hover:bg-amber-900 px-4 py-2 font-lanna-ui text-xs sm:text-sm font-bold text-amber-100 shadow-2xl cursor-pointer"
-          >
-            🪑 กำลังนั่งพักผ่อน • กดลุกขึ้นหรือเดินต่อ
-          </button>
-        </div>
-      )}
-
-      {/* Minimal Floating 3D World Nameplates */}
+      {/* Floating 3D World Nameplates */}
       {labels.map((lbl) => (
         <div
           key={lbl.id}
@@ -251,14 +327,14 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         >
           {lbl.chatMsg && (
             <div
-              className="mb-1 rounded-xl border border-amber-300 px-2.5 py-0.5 text-sm font-lanna-ui text-amber-50 shadow-md"
+              className="mb-1 rounded-xl border border-amber-300 px-2.5 py-0.5 text-xs font-lanna-ui text-amber-50 shadow-md"
               style={{ backgroundColor: 'rgba(20, 12, 8, 0.92)' }}
             >
               {lbl.chatMsg}
             </div>
           )}
           <div
-            className={`rounded-lg border px-2 py-0.5 text-xs sm:text-sm font-lanna-ui font-bold shadow ${
+            className={`rounded-lg border px-2 py-0.5 text-[11px] sm:text-xs font-lanna-ui font-bold shadow ${
               lbl.kind === 'ghost'
                 ? 'border-rose-400 bg-rose-950/90 text-rose-100'
                 : lbl.kind === 'peer'
@@ -277,333 +353,176 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         </div>
       ))}
 
-      {/* Ghost warning banner removed for cozy exploration */}
-
-      {/* Compact Toast Notification */}
+      {/* Toast Notification — strictly pointer-events-none */}
       {toastMessage && (
-        <div className="fixed top-36 sm:top-16 right-2.5 sm:right-3 pointer-events-none z-30 max-w-[88vw] sm:max-w-sm">
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 pointer-events-none z-40 max-w-[90vw] sm:max-w-md">
           <div
-            className="rounded-xl border border-amber-400/90 px-3.5 py-2 font-lanna-ui text-xs sm:text-sm font-semibold text-amber-100 shadow-xl"
-            style={{ backgroundColor: 'rgba(28, 15, 9, 0.92)' }}
+            className="rounded-xl border border-amber-400/85 px-3.5 py-1.5 font-lanna-ui text-xs sm:text-sm font-semibold text-amber-100 shadow-xl text-center"
+            style={{ backgroundColor: 'rgba(24, 14, 9, 0.90)' }}
           >
             {toastMessage}
           </div>
         </div>
       )}
 
-      {/* Dynamic Weather Notification Banner (Rain / Cold alert) */}
-      {weatherBanner && (
+      {/* Weather Notification Banner — strictly pointer-events-none */}
+      {weatherBanner && !toastMessage && (
         <div
           data-testid="weather-banner"
-          className="fixed top-24 sm:top-14 left-1/2 -translate-x-1/2 pointer-events-none z-30 max-w-[92vw]"
+          className="fixed top-14 left-1/2 -translate-x-1/2 pointer-events-none z-30 max-w-[90vw]"
         >
           <div
-            className="rounded-xl border border-sky-300/80 px-3.5 py-1.5 font-lanna-ui text-xs sm:text-sm font-bold text-sky-100 shadow-lg text-center"
-            style={{ backgroundColor: 'rgba(12, 34, 62, 0.88)' }}
+            className="rounded-xl border border-sky-300/75 px-3 py-1 font-lanna-ui text-xs font-bold text-sky-100 shadow-lg text-center"
+            style={{ backgroundColor: 'rgba(12, 34, 62, 0.86)' }}
           >
             {weatherBanner}
           </div>
         </div>
       )}
 
-      {/* Compact Top-Right Utility Toggle + Friend-Only Mic */}
-      <div className="fixed top-2 right-2 z-30 flex items-center gap-1 pointer-events-auto">
+      {/* === ULTRA-MINIMAL TOP BAR: 1 Left Chip + 3 Right Buttons ONLY === */}
+      <div
+        data-testid="hud-top-bar"
+        className="fixed top-2 inset-x-2 z-30 flex items-center justify-between gap-2 pointer-events-none"
+        style={{
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
+      >
+        {/* Top-Left: Single Sleek Location + Money Chip (tap for Map) */}
         <button
           type="button"
-          data-testid="hud-mic-btn"
-          onClick={onToggleMic}
-          aria-label={micEnabled ? 'ปิดไมโครโฟนคุยกับเพื่อน' : 'เปิดไมโครโฟนคุยกับเพื่อน'}
-          className={`rounded-xl border px-2.5 py-1 font-lanna-ui text-xs sm:text-sm font-bold shadow cursor-pointer ${
-            micEnabled
-              ? 'border-emerald-300 bg-emerald-600 text-white'
-              : 'border-amber-500/70 bg-stone-950/88 text-amber-100'
-          }`}
+          data-testid="hud-location-chip"
+          onClick={() => onOpenModal('map')}
+          className="pointer-events-auto min-w-0 max-w-[60vw] flex items-center gap-1.5 rounded-full border border-amber-400/70 px-3 py-1.5 shadow-lg cursor-pointer"
+          style={{ backgroundColor: 'rgba(20, 12, 8, 0.82)' }}
         >
-          {micEnabled ? '🎙️' : '🔇🎤'}
+          <span className="font-lanna-ornate text-xs sm:text-sm font-bold text-amber-200 truncate">
+            {zoneCfg.nameTh}
+          </span>
+          <span className="text-amber-500/70 text-xs">•</span>
+          <span className="shrink-0 font-lanna-ui text-xs font-bold text-amber-300 tabular-nums">
+            {UI_LOCALE.common.currencySymbol}
+            {Math.round(progress.baht).toLocaleString()}
+          </span>
         </button>
-        {onToggleGraphicsQuality && (
+
+        {/* Top-Right: Strictly 3 Compact Buttons (🌐 Online, 🎙️/💬 Mic, ☰ Unified Menu) */}
+        <div className="shrink-0 flex items-center gap-1.5 pointer-events-auto">
           <button
             type="button"
-            data-testid="gfx-quality-toggle"
-            onClick={onToggleGraphicsQuality}
-            aria-label="สลับคุณภาพกราฟิก Low/High"
-            className={`rounded-xl border px-2.5 py-1 font-lanna-ui text-xs sm:text-sm font-bold shadow cursor-pointer ${
-              (progress.graphicsQuality ?? 'high') === 'low'
-                ? 'border-emerald-400/80 bg-emerald-950/90 text-emerald-200'
-                : 'border-amber-400/80 bg-stone-950/88 text-amber-200'
-            }`}
+            data-testid="hud-globe-btn"
+            onClick={() => onOpenModal('globe')}
+            aria-label="ออนไลน์และแชท"
+            className="whitespace-nowrap shrink-0 min-h-[38px] rounded-full border border-emerald-400/80 px-2.5 py-1 font-lanna-ui text-xs font-bold text-emerald-100 shadow-lg cursor-pointer flex items-center gap-1"
+            style={{ backgroundColor: 'rgba(6, 40, 30, 0.88)' }}
           >
-            {(progress.graphicsQuality ?? 'high') === 'low' ? '⚡ Low' : '✨ High'}
+            <span>🌐</span>
+            <span className="tabular-nums">{peerCount + 1}</span>
           </button>
-        )}
-        <button
-          type="button"
-          onClick={onToggleHud}
-          aria-label={hudCollapsed ? t.showBarAria : t.hideBarAria}
-          className="rounded-xl border border-amber-400/80 bg-stone-950/88 hover:bg-amber-900/90 px-2.5 py-1 font-lanna-ui text-xs sm:text-sm font-bold text-amber-200 shadow cursor-pointer"
-        >
-          {hudCollapsed ? t.showBarBtn : t.hideBarBtn}
-        </button>
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-label={t.muteAria}
-          className="rounded-xl border border-amber-500/70 bg-stone-950/88 px-2.5 py-1 font-lanna-ui text-xs sm:text-sm text-amber-100 shadow cursor-pointer"
-        >
-          {musicMuted ? '🔇' : '🎵'}
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenModal('pause')}
-          aria-label={t.pauseAria}
-          className="rounded-xl border border-amber-500/70 bg-stone-950/88 px-2.5 py-1 font-lanna-ui text-xs sm:text-sm font-bold text-amber-100 shadow cursor-pointer"
-        >
-          ⏸
-        </button>
-      </div>
-
-      {/* === ULTRA-MINIMAL TOP STATUS BAR === */}
-      <div className="fixed top-10 sm:top-2 left-2 right-2 sm:right-[15.5rem] z-20 flex flex-col items-start gap-1 pointer-events-none">
-        <div
-          aria-hidden={hudCollapsed}
-          className={`w-fit max-w-full flex flex-wrap sm:flex-nowrap items-center gap-1.5 rounded-xl border border-amber-500/65 px-2.5 py-1 shadow-lg transition-all duration-300 ${
-            hudCollapsed ? 'opacity-0 -translate-y-6 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
-          }`}
-          style={{ backgroundColor: 'rgba(20, 11, 7, 0.84)' }}
-        >
-          <div className="pr-2 border-r border-amber-500/25 min-w-0 shrink-0 max-w-[165px] sm:max-w-[205px]">
-            <div className="font-lanna-ornate text-xs sm:text-sm font-bold text-amber-300 leading-tight truncate">
-              {zoneCfg.nameTh}
-            </div>
-            <div className="font-lanna-ui text-[10px] sm:text-[11px] text-amber-100/85 tabular-nums truncate">
-              ด.{progress.dayCount} • {formatGameTimeTh(progress.gameMinutes)} • {timePhase.labelTh}
-            </div>
-          </div>
 
           <button
             type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('map')}
-            className="rounded-lg border border-amber-300 bg-amber-500 hover:bg-amber-400 px-2 py-0.5 font-lanna-ui text-xs font-bold text-stone-950 shrink-0 whitespace-nowrap"
+            data-testid="hud-mic-btn"
+            onClick={onToggleMic}
+            aria-label={micEnabled ? 'ปิดไมค์' : 'เปิดไมค์ / แชท'}
+            className={`whitespace-nowrap shrink-0 min-h-[38px] rounded-full border px-2.5 py-1 font-lanna-ui text-xs font-bold shadow-lg cursor-pointer ${
+              micEnabled
+                ? micSpeaking
+                  ? 'border-emerald-200 bg-emerald-500 text-stone-950'
+                  : 'border-emerald-300 bg-emerald-700 text-white'
+                : 'border-amber-400/75 text-amber-100'
+            }`}
+            style={!micEnabled ? { backgroundColor: 'rgba(20, 12, 8, 0.86)' } : undefined}
           >
-            {t.mapBtn}
+            {micEnabled ? (micSpeaking ? '🎙️' : '🎤') : '🔇'}
           </button>
 
-          <div className="flex items-center gap-1.5 px-1 border-l border-amber-500/25 shrink-0">
-            <span
-              data-testid="hud-level-badge"
-              className="rounded-md border border-amber-400/60 bg-amber-950/85 px-1.5 py-0.5 font-lanna-ui text-[11px] font-bold text-amber-200 tabular-nums shrink-0"
-            >
-              Lv.{progress.level ?? 1}
-            </span>
-            <div className="font-lanna-ui text-xs sm:text-sm font-bold text-amber-300 tabular-nums">
-              {UI_LOCALE.common.currencySymbol}{Math.round(progress.baht).toLocaleString()}
-            </div>
-            <div className="hidden sm:flex items-center gap-1">
-              <span className="font-lanna-ui text-[11px] text-emerald-300 tabular-nums">⚡{Math.round(progress.energy)}%</span>
-              <div className="w-10 h-1.5 rounded-full bg-stone-800 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-500 transition-all"
-                  style={{ width: `${Math.max(0, Math.min(100, progress.energy))}%` }}
-                />
-              </div>
-            </div>
-            <span className={`hidden md:inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-lanna-ui text-[11px] font-bold shrink-0 ${moodMeta.badgeClass}`}>
-              <span>{moodMeta.emoji}</span>
-            </span>
-          </div>
-
-          <div
-            data-testid="hud-career-badge"
-            className={`hidden lg:block font-lanna-ui text-xs font-semibold px-1.5 border-l border-amber-500/25 truncate max-w-[160px] ${
-              careerDisplay.isUnemployed ? 'text-stone-300' : 'text-amber-100'
-            }`}
+          <button
+            type="button"
+            data-testid="hud-menu-btn"
+            onClick={() => {
+              setConfirmReset(false);
+              setMenuOpen(true);
+            }}
+            aria-label="เปิดเมนูรวม"
+            className="whitespace-nowrap shrink-0 min-h-[38px] rounded-full border border-amber-300/85 px-3 py-1 font-lanna-ui text-xs font-bold text-amber-100 shadow-lg cursor-pointer"
+            style={{ backgroundColor: 'rgba(20, 12, 8, 0.88)' }}
           >
-            {careerDisplay.career ? `${careerDisplay.career.badgeIcon} ${careerDisplay.labelTh}` : `🆓 ${careerDisplay.labelTh}`}
-          </div>
-
-          <div className="hidden xl:flex items-center pl-1 border-l border-amber-500/25 shrink-0">
-            <select
-              aria-label={t.weatherAria}
-              tabIndex={hudCollapsed ? -1 : 0}
-              value={progress.weather}
-              onChange={(e) => onToggleWeather(e.target.value as WeatherType)}
-              className="rounded-lg border border-amber-500/45 bg-stone-900 px-1.5 py-0.5 font-lanna-ui text-[11px] text-amber-100 max-w-[125px]"
-            >
-              {(Object.keys(t.weatherOptions) as WeatherType[]).map((wKey) => (
-                <option key={wKey} value={wKey}>
-                  {t.weatherOptions[wKey]}
-                </option>
-              ))}
-            </select>
-          </div>
+            ☰ เมนู
+          </button>
         </div>
-
-        {/* Sleek Quest Guide Pill */}
-        {!hudCollapsed && questGuide && (
-          <div data-testid="quest-guide-bar" className="pointer-events-auto max-w-full sm:max-w-lg">
-            {questGuideEnabled ? (
-              <div
-                className="flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-400/60 px-2 py-0.5 shadow"
-                style={{ backgroundColor: 'rgba(24, 13, 8, 0.80)' }}
-              >
-                <span className="font-lanna-ui text-[11px] sm:text-xs font-bold text-amber-300">
-                  🧭 {questGuide.quest.titleTh} → {questGuide.targetNameTh}
-                </span>
-                {!questGuide.inCurrentZone && (
-                  <button
-                    type="button"
-                    onClick={() => onTravelQuestZone(questGuide.zone)}
-                    className="rounded-md bg-emerald-600 hover:bg-emerald-500 px-2 py-0.5 font-lanna-ui text-[11px] font-bold text-white"
-                  >
-                    🚀 {ZONES[questGuide.zone].nameTh}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-testid="toggle-quest-guide-btn"
-                  onClick={onToggleQuestGuide}
-                  className="rounded-md border border-amber-500/45 bg-stone-900 hover:bg-stone-800 px-1.5 py-0.5 font-lanna-ui text-[11px] text-amber-200"
-                >
-                  ปิด
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                data-testid="toggle-quest-guide-btn"
-                onClick={onToggleQuestGuide}
-                className="rounded-lg border border-amber-500/50 px-2.5 py-0.5 font-lanna-ui text-[11px] font-bold text-amber-200 shadow"
-                style={{ backgroundColor: 'rgba(24, 13, 8, 0.78)' }}
-              >
-                {t.guideOnBtn}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Compact Job Schedule / Time-Slot Pill + Real-World Festival Badge */}
-        {!hudCollapsed && (
-          <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-full">
-            <button
-              type="button"
-              data-testid="hud-schedule-pill"
-              onClick={() => setShowSchedule((v) => !v)}
-              className={`rounded-lg border px-2 py-0.5 font-lanna-ui text-[10px] sm:text-[11px] font-bold shadow cursor-pointer ${
-                currentCareerShift
-                  ? currentCareerShift.open
-                    ? 'border-emerald-400/75 bg-emerald-950/88 text-emerald-200'
-                    : 'border-amber-500/65 bg-stone-950/88 text-amber-200'
-                  : 'border-amber-500/55 bg-stone-950/82 text-amber-100'
-              }`}
-            >
-              {currentCareerShift
-                ? `${currentCareerShift.open ? '🟢' : '🕒'} ${currentCareerShift.labelTh}`
-                : '🕒 ตารางกะงาน'}
-            </button>
-            {activeFestival && (
-              <span
-                data-testid="hud-festival-badge"
-                className="rounded-lg border px-2 py-0.5 font-lanna-ui text-[10px] sm:text-[11px] font-bold text-white shadow"
-                style={{ borderColor: activeFestival.accentHex, backgroundColor: 'rgba(20, 14, 18, 0.85)' }}
-              >
-                {activeFestival.badgeIcon} {activeFestival.nameTh}
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Expandable Compact Shift Schedule Card */}
-        {!hudCollapsed && showSchedule && (
-          <div
-            data-testid="hud-schedule-drawer"
-            className="pointer-events-auto w-[92vw] max-w-md max-h-[42dvh] overflow-y-auto lanna-scroll rounded-2xl border border-amber-400/75 p-3 shadow-2xl space-y-1.5"
-            style={{ backgroundColor: 'rgba(20, 12, 8, 0.94)' }}
-          >
-            <div className="flex items-center justify-between border-b border-amber-500/30 pb-1.5 mb-1">
-              <span className="font-lanna-ui text-xs font-bold text-amber-300">
-                🕒 ตารางเวลากะงาน ({formatGameTimeTh(progress.gameMinutes)})
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowSchedule(false)}
-                className="rounded-md bg-stone-800 px-2 py-0.5 font-lanna-ui text-[10px] text-amber-100 cursor-pointer"
-              >
-                ปิด
-              </button>
-            </div>
-            {CAREERS.map((c) => {
-              const st = isCareerOpenNow(c, progress.gameMinutes);
-              return (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-stone-900/80 px-2.5 py-1 text-[11px] font-lanna-ui"
-                >
-                  <span className="text-amber-100 truncate">
-                    {c.badgeIcon} {c.nameTh}
-                  </span>
-                  <span
-                    className={`shrink-0 font-bold tabular-nums ${
-                      st.open ? 'text-emerald-300' : 'text-stone-400'
-                    }`}
-                  >
-                    {st.open ? 'เปิดรับงาน' : 'พักกะ'} {c.shiftWindowTh}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Cold-Water Swimming Badge */}
-        {isSwimming && !hudCollapsed && (
-          <div className="pointer-events-none">
-            <div className="rounded-lg border border-cyan-300 bg-cyan-950/90 px-2.5 py-0.5 font-lanna-ui text-xs font-bold text-cyan-100 shadow">
-              {t.swimmingBadge}
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Sleek Focused Nearby Interactive Target Prompt (Only when close & facing) */}
-      {nearbyTarget && (
-        <div className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 pointer-events-auto z-30 max-w-[82vw]">
+      {/* Sitting Stand-Up Pill */}
+      {isSitting && onStandUp && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-auto"
+          style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
+        >
+          <button
+            type="button"
+            data-testid="stand-up-btn"
+            onClick={onStandUp}
+            className="rounded-full border-2 border-amber-300 bg-amber-950/95 hover:bg-amber-900 px-5 py-2 font-lanna-ui text-xs sm:text-sm font-bold text-amber-100 shadow-2xl cursor-pointer"
+          >
+            🪑 ลุกขึ้นยืน
+          </button>
+        </div>
+      )}
+
+      {/* Single Yellow Nearby Interact Button (only when close & facing) */}
+      {nearbyTarget && !isSitting && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 pointer-events-auto z-30 max-w-[68vw]"
+          style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
+        >
           <button
             type="button"
             data-testid="interact-prompt-btn"
             onClick={() => onInteract(nearbyTarget)}
-            className="rounded-xl border-2 border-amber-200 bg-amber-500/95 hover:bg-amber-400 px-4 py-1.5 sm:px-5 sm:py-2 shadow-xl transition-transform active:scale-95"
+            className="rounded-2xl border-2 border-amber-100 bg-amber-400 hover:bg-amber-300 px-4 py-2 sm:px-5 shadow-2xl transition-transform active:scale-95 cursor-pointer"
           >
-            <div className="font-lanna-ornate text-sm sm:text-lg font-bold text-stone-950 truncate">
+            <div className="font-lanna-ornate text-sm sm:text-base font-bold text-stone-950 truncate">
               [E] {nearbyTarget.labelTh}
             </div>
           </button>
         </div>
       )}
 
-      {/* Held 3D Object Badge (Positioned cleanly above the Virtual Joystick) */}
-      {heldItem && !hudCollapsed && (
-        <div className="fixed bottom-44 sm:bottom-48 left-2.5 sm:left-4 pointer-events-auto z-20">
-          <div
-            className="flex items-center gap-2 rounded-xl border border-amber-400/85 px-2.5 py-1.5 shadow-lg"
-            style={{ backgroundColor: 'rgba(28, 16, 9, 0.90)' }}
-          >
-            <div>
-              <div className="font-lanna-ui text-[10px] text-amber-300">{t.holdingLabel}</div>
-              <div className="font-lanna-ui text-xs sm:text-sm font-bold text-white">{heldItem.nameTh}</div>
-            </div>
-            <button
-              type="button"
-              onClick={onDropHeldItem}
-              className="rounded-lg bg-rose-700 hover:bg-rose-600 px-2 py-0.5 font-lanna-ui text-xs font-bold text-white"
-            >
-              เก็บ
-            </button>
+      {/* Compact Swimming Badge */}
+      {isSwimming && !hudCollapsed && (
+        <div className="fixed top-14 left-2 pointer-events-none z-20">
+          <div className="rounded-full border border-cyan-300 bg-cyan-950/88 px-2.5 py-0.5 font-lanna-ui text-[11px] font-bold text-cyan-100 shadow">
+            {t.swimmingBadge}
           </div>
         </div>
       )}
 
-      {/* Responsive Multi-Touch Virtual Joystick (Generous Grab Zone + Window Failsafe) */}
+      {/* Held 3D Object Chip (small, positioned above joystick) */}
+      {heldItem && !hudCollapsed && (
+        <div
+          className="fixed left-3 pointer-events-auto z-20 flex items-center gap-1.5 rounded-full border border-amber-400/80 px-2.5 py-1 shadow-lg"
+          style={{
+            backgroundColor: 'rgba(26, 15, 9, 0.88)',
+            bottom: 'calc(9.5rem + env(safe-area-inset-bottom))',
+          }}
+        >
+          <span className="font-lanna-ui text-[11px] font-bold text-amber-100 truncate max-w-[120px]">
+            {heldItem.nameTh}
+          </span>
+          <button
+            type="button"
+            onClick={onDropHeldItem}
+            className="rounded-full bg-rose-700 px-2 py-0.5 font-lanna-ui text-[10px] font-bold text-white cursor-pointer"
+          >
+            เก็บ
+          </button>
+        </div>
+      )}
+
+      {/* Bottom-Left: Responsive Multi-Touch Virtual Joystick */}
       {showJoystick && (
         <div
           ref={joyRef}
@@ -612,15 +531,19 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           onPointerMove={handleJoyMove}
           onPointerUp={resetJoy}
           onPointerCancel={resetJoy}
-          className="fixed bottom-14 sm:bottom-16 left-2 sm:left-4 z-30 p-3 pointer-events-auto touch-none flex items-center justify-center"
+          className="fixed left-2 sm:left-4 z-30 p-2 pointer-events-auto touch-none flex items-center justify-center"
+          style={{
+            bottom: 'calc(0.9rem + env(safe-area-inset-bottom))',
+            left: 'max(0.5rem, env(safe-area-inset-left))',
+          }}
         >
           <div
-            className="w-28 h-28 sm:w-32 sm:h-32 rounded-full border-2 border-amber-400/80 flex items-center justify-center shadow-2xl pointer-events-none"
-            style={{ backgroundColor: 'rgba(20, 11, 7, 0.52)' }}
+            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-amber-300/75 flex items-center justify-center shadow-2xl pointer-events-none"
+            style={{ backgroundColor: 'rgba(20, 11, 7, 0.42)' }}
           >
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-amber-300/35 flex items-center justify-center">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-amber-300/35 flex items-center justify-center">
               <div
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white shadow-lg"
+                className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white shadow-lg"
                 style={{ transform: `translate(${joyOffset.x}px, ${joyOffset.y}px)` }}
               />
             </div>
@@ -628,265 +551,534 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         </div>
       )}
 
-      {/* Compact Vehicle Controls (Bottom-Right above dock) */}
-      {activeVeh && !hudCollapsed && (
+      {/* Bottom-Right Contextual Action Buttons (On Foot: กระโดด / ก้ม / เต้น / กิน) */}
+      {!mountedVehicle && !ridingBicycle && !activeFairRide && !hudCollapsed && (
         <div
-          className="fixed bottom-14 sm:bottom-16 right-2 sm:right-3 z-20 pointer-events-auto flex flex-col items-end gap-1"
+          data-testid="hud-action-buttons"
+          className="fixed z-30 pointer-events-auto flex flex-col gap-1.5"
+          style={{
+            right: 'max(0.75rem, env(safe-area-inset-right))',
+            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+          }}
         >
-          {mountedVehicle && (
-            <div
-              className="flex items-center gap-1 rounded-xl border border-amber-400/75 px-1.5 py-1 shadow-lg"
-              style={{ backgroundColor: 'rgba(24, 13, 8, 0.88)' }}
+          {onAvatarQuickAction && (
+            <button
+              type="button"
+              data-testid="hud-avatar-eat-btn"
+              onClick={onAvatarQuickAction}
+              className="min-h-[38px] rounded-full border border-amber-300/80 px-3 py-1 font-lanna-ui text-[11px] font-bold text-amber-100 shadow-lg touch-none cursor-pointer"
+              style={{ backgroundColor: 'rgba(24, 14, 9, 0.84)' }}
             >
-              <button
-                type="button"
-                aria-label="เลี้ยวซ้าย"
-                onPointerDown={() => onDriveControl({ left: true })}
-                onPointerUp={() => onDriveControl({ left: false })}
-                onPointerLeave={() => onDriveControl({ left: false })}
-                onPointerCancel={() => onDriveControl({ left: false })}
-                className="rounded-lg border border-amber-500/70 bg-stone-900 active:bg-amber-500 active:text-stone-950 px-2 py-1 font-lanna-ui text-xs font-bold text-amber-100"
-              >
-                ◀ ซ้าย
-              </button>
-              <button
-                type="button"
-                aria-label="เดินหน้า"
-                onPointerDown={() => onDriveControl({ forward: true })}
-                onPointerUp={() => onDriveControl({ forward: false })}
-                onPointerLeave={() => onDriveControl({ forward: false })}
-                onPointerCancel={() => onDriveControl({ forward: false })}
-                className="rounded-lg border border-emerald-400/80 bg-emerald-900 active:bg-emerald-500 active:text-stone-950 px-2.5 py-1 font-lanna-ui text-xs font-bold text-emerald-100"
-              >
-                ▲ เดินหน้า
-              </button>
-              <button
-                type="button"
-                aria-label="ถอยหลัง"
-                onPointerDown={() => onDriveControl({ back: true })}
-                onPointerUp={() => onDriveControl({ back: false })}
-                onPointerLeave={() => onDriveControl({ back: false })}
-                onPointerCancel={() => onDriveControl({ back: false })}
-                className="rounded-lg border border-rose-400/70 bg-rose-950 active:bg-rose-500 active:text-white px-2 py-1 font-lanna-ui text-xs font-bold text-rose-100"
-              >
-                ▼ ถอย
-              </button>
-              <button
-                type="button"
-                aria-label="เลี้ยวขวา"
-                onPointerDown={() => onDriveControl({ right: true })}
-                onPointerUp={() => onDriveControl({ right: false })}
-                onPointerLeave={() => onDriveControl({ right: false })}
-                onPointerCancel={() => onDriveControl({ right: false })}
-                className="rounded-lg border border-amber-500/70 bg-stone-900 active:bg-amber-500 active:text-stone-950 px-2 py-1 font-lanna-ui text-xs font-bold text-amber-100"
-              >
-                ขวา ▶
-              </button>
-            </div>
+              🍜 กิน/ใช้
+            </button>
           )}
+          <button
+            type="button"
+            data-testid="hud-jump-btn"
+            onClick={() => onJump?.()}
+            className="min-h-[42px] rounded-full border border-sky-300/90 px-3.5 py-1.5 font-lanna-ui text-xs font-bold text-sky-100 shadow-lg touch-none cursor-pointer"
+            style={{ backgroundColor: 'rgba(12, 42, 68, 0.88)' }}
+          >
+            กระโดด
+          </button>
+          <button
+            type="button"
+            data-testid="hud-crouch-btn"
+            onClick={() => onToggleCrouch?.()}
+            className="min-h-[42px] rounded-full border border-amber-300/90 px-3.5 py-1.5 font-lanna-ui text-xs font-bold text-amber-100 shadow-lg touch-none cursor-pointer"
+            style={{ backgroundColor: 'rgba(58, 32, 10, 0.88)' }}
+          >
+            ก้ม
+          </button>
+          <button
+            type="button"
+            data-testid="hud-dance-btn"
+            onClick={() => onToggleDance?.()}
+            className="min-h-[42px] rounded-full border border-pink-300/90 px-3.5 py-1.5 font-lanna-ui text-xs font-bold text-pink-100 shadow-lg touch-none cursor-pointer"
+            style={{ backgroundColor: 'rgba(72, 18, 48, 0.88)' }}
+          >
+            เต้น
+          </button>
+        </div>
+      )}
 
+      {/* Active Fair Ride Exit Button (Highest z-index, safe-area) */}
+      {activeFairRide && onExitFairRide && (
+        <div
+          className="fixed z-50 pointer-events-auto"
+          style={{
+            right: 'max(0.75rem, env(safe-area-inset-right))',
+            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+          }}
+        >
+          <button
+            type="button"
+            data-testid="hud-exit-fair-btn"
+            onClick={onExitFairRide}
+            className="min-h-[50px] rounded-full border-2 border-rose-200 bg-rose-600 hover:bg-rose-500 px-5 py-2 font-lanna-ui text-sm font-bold text-white shadow-2xl cursor-pointer"
+          >
+            ลงจากเครื่องเล่น
+          </button>
+        </div>
+      )}
+
+      {/* Always-Visible High-Z Bottom-Right Exit Vehicle Button when driving/riding */}
+      {(mountedVehicle || ridingBicycle) && (
+        <div
+          className="fixed z-50 pointer-events-auto"
+          style={{
+            right: 'max(0.75rem, env(safe-area-inset-right))',
+            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+          }}
+        >
+          <button
+            type="button"
+            data-testid="hud-exit-vehicle-btn"
+            onClick={() => {
+              if (onExitVehicleSafely) onExitVehicleSafely();
+              else if (ridingBicycle && onDismountBicycle) onDismountBicycle();
+              else onToggleVehicleMount();
+            }}
+            className="min-h-[52px] rounded-full border-2 border-rose-100 bg-rose-600 hover:bg-rose-500 active:scale-95 px-6 py-2 font-lanna-ui text-sm sm:text-base font-bold text-white shadow-2xl touch-none cursor-pointer"
+          >
+            ลงรถ
+          </button>
+        </div>
+      )}
+
+      {/* Minimal Vehicle Controls while mounted */}
+      {activeVeh && mountedVehicle && (
+        <div
+          className="fixed z-40 pointer-events-auto flex flex-col items-end gap-1.5"
+          style={{
+            right: 'max(0.75rem, env(safe-area-inset-right))',
+            bottom: 'calc(5.2rem + env(safe-area-inset-bottom))',
+          }}
+        >
           <div
-            className="flex flex-wrap items-center justify-end gap-1 rounded-xl border border-amber-400/75 px-2 py-1 shadow-lg"
-            style={{ backgroundColor: 'rgba(24, 13, 8, 0.88)' }}
+            className="flex items-center gap-1 rounded-2xl border border-amber-400/75 px-1.5 py-1 shadow-lg"
+            style={{ backgroundColor: 'rgba(20, 12, 8, 0.86)' }}
           >
             <button
               type="button"
-              data-testid="vehicle-mount-btn"
-              onClick={onToggleVehicleMount}
-              className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1 font-lanna-ui text-xs font-bold ${
-                mountedVehicle
-                  ? 'border-emerald-300 bg-emerald-600 text-white'
-                  : 'border-amber-300 bg-amber-500 text-stone-950'
+              aria-label="เลี้ยวซ้าย"
+              onPointerDown={() => onDriveControl({ left: true })}
+              onPointerUp={() => onDriveControl({ left: false })}
+              onPointerLeave={() => onDriveControl({ left: false })}
+              onPointerCancel={() => onDriveControl({ left: false })}
+              className="rounded-xl bg-stone-900 active:bg-amber-400 active:text-stone-950 px-2.5 py-1.5 font-lanna-ui text-xs font-bold text-amber-100"
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              aria-label="เดินหน้า"
+              onPointerDown={() => onDriveControl({ forward: true })}
+              onPointerUp={() => onDriveControl({ forward: false })}
+              onPointerLeave={() => onDriveControl({ forward: false })}
+              onPointerCancel={() => onDriveControl({ forward: false })}
+              className="rounded-xl bg-emerald-800 active:bg-emerald-400 active:text-stone-950 px-3 py-1.5 font-lanna-ui text-xs font-bold text-emerald-100"
+            >
+              ▲ เร่ง
+            </button>
+            <button
+              type="button"
+              aria-label="ถอยหลัง"
+              onPointerDown={() => onDriveControl({ back: true })}
+              onPointerUp={() => onDriveControl({ back: false })}
+              onPointerLeave={() => onDriveControl({ back: false })}
+              onPointerCancel={() => onDriveControl({ back: false })}
+              className="rounded-xl bg-rose-900 active:bg-rose-400 active:text-white px-2.5 py-1.5 font-lanna-ui text-xs font-bold text-rose-100"
+            >
+              ▼
+            </button>
+            <button
+              type="button"
+              aria-label="เลี้ยวขวา"
+              onPointerDown={() => onDriveControl({ right: true })}
+              onPointerUp={() => onDriveControl({ right: false })}
+              onPointerLeave={() => onDriveControl({ right: false })}
+              onPointerCancel={() => onDriveControl({ right: false })}
+              className="rounded-xl bg-stone-900 active:bg-amber-400 active:text-stone-950 px-2.5 py-1.5 font-lanna-ui text-xs font-bold text-amber-100"
+            >
+              ▶
+            </button>
+          </div>
+
+          <div
+            className="flex items-center gap-1 rounded-2xl border border-amber-400/70 px-1.5 py-1 shadow-lg"
+            style={{ backgroundColor: 'rgba(20, 12, 8, 0.86)' }}
+          >
+            <button
+              type="button"
+              data-testid="vehicle-engine-btn"
+              onClick={onToggleEngineStart}
+              className={`rounded-xl px-2.5 py-1 font-lanna-ui text-[11px] font-bold ${
+                progress.engineStarted ? 'bg-emerald-500 text-stone-950' : 'bg-amber-400 text-stone-950'
               }`}
             >
-              {mountedVehicle ? '🚶 ลงรถ [V]' : `🏍️ ขับรถ [V]`}
+              {progress.engineStarted ? '🛑 ดับ' : '🔑 สตาร์ท'}
             </button>
-            {mountedVehicle && (
-              <>
+            <button
+              type="button"
+              onClick={onToggleHeadlights}
+              className={`rounded-xl px-2 py-1 font-lanna-ui text-[11px] font-bold ${
+                progress.headlightsOn ? 'bg-yellow-400 text-stone-950' : 'bg-stone-800 text-stone-200'
+              }`}
+            >
+              💡
+            </button>
+            <button
+              type="button"
+              onClick={onHonkHorn}
+              className="rounded-xl bg-stone-800 px-2 py-1 font-lanna-ui text-[11px] font-bold text-amber-200"
+            >
+              📣
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* === UNIFIED MENU SHEET (ภารกิจ / กระเป๋า / วิธีเล่น / รีเซ็ต / ตั้งค่าทั้งหมด) === */}
+      {menuOpen && (
+        <div
+          data-testid="hud-menu-modal"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/68 p-3 pointer-events-auto"
+          onClick={() => {
+            setMenuOpen(false);
+            setConfirmReset(false);
+          }}
+        >
+          <div
+            className="w-full max-w-md max-h-[86dvh] overflow-y-auto lanna-scroll rounded-3xl border-2 border-amber-400/80 p-4 shadow-2xl space-y-3"
+            style={{ backgroundColor: '#1b110b' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header + Compact Stats Summary */}
+            <div className="flex items-start justify-between gap-2 border-b border-amber-500/25 pb-2.5">
+              <div className="min-w-0">
+                <h3 className="font-lanna-title text-2xl font-bold text-amber-200">เมนูเวียงเหนือ</h3>
+                <p className="font-lanna-ui text-[11px] text-amber-100/80 tabular-nums">
+                  ด.{progress.dayCount} • {formatGameTimeTh(progress.gameMinutes)} • {timePhase.labelTh} • Lv.
+                  {progress.level ?? 1} • ⚡{Math.round(progress.energy)}% {moodMeta.emoji}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setConfirmReset(false);
+                }}
+                className="rounded-full border border-amber-500/60 bg-stone-900 px-3 py-1 font-lanna-ui text-xs font-bold text-amber-200 cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
+
+            {/* Active Career / Quest / Festival Summary */}
+            <div className="rounded-2xl border border-amber-500/35 bg-stone-950/75 p-3 space-y-1.5 font-lanna-ui text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="font-bold text-amber-200">
+                  {careerDisplay.career ? `${careerDisplay.career.badgeIcon} ${careerDisplay.labelTh}` : `🆓 ${careerDisplay.labelTh}`}
+                </span>
+                {currentCareerShift && (
+                  <span className={currentCareerShift.open ? 'text-emerald-300 font-bold' : 'text-amber-300'}>
+                    {currentCareerShift.open ? '🟢 เปิดกะ' : '🕒 พักกะ'}
+                  </span>
+                )}
+              </div>
+              {questGuide && (
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-500/20">
+                  <span className="text-amber-100 truncate">
+                    🧭 {questGuide.quest.titleTh} → {questGuide.targetNameTh}
+                  </span>
+                  {!questGuide.inCurrentZone && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onTravelQuestZone(questGuide.zone);
+                      }}
+                      className="shrink-0 rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white cursor-pointer"
+                    >
+                      ไปเลย
+                    </button>
+                  )}
+                </div>
+              )}
+              {activeFestival && (
+                <div className="text-[11px] text-sky-200">
+                  {activeFestival.badgeIcon} {activeFestival.nameTh}
+                </div>
+              )}
+              {passportNote && (
+                <div data-testid="hud-passport-note" className="text-[11px] text-sky-300 font-bold">
+                  {passportNote}
+                </div>
+              )}
+              {closingWarnings.map((w, i) => (
+                <div key={i} className="text-[11px] text-rose-300 font-bold">
+                  {w}
+                </div>
+              ))}
+            </div>
+
+            {/* Main Grid Actions */}
+            <div className="grid grid-cols-3 gap-2 font-lanna-ui text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => openFromMenu('map')}
+                className="rounded-2xl border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 py-2.5 px-1.5 text-amber-100 cursor-pointer"
+              >
+                🗺️ แผนที่
+              </button>
+              <button
+                type="button"
+                onClick={() => openFromMenu('career')}
+                className="rounded-2xl border border-amber-500/45 bg-stone-900 hover:bg-stone-800 py-2.5 px-1.5 text-amber-100 cursor-pointer"
+              >
+                📜 ภารกิจ/อาชีพ
+              </button>
+              <button
+                type="button"
+                onClick={() => openFromMenu('catalog')}
+                className="rounded-2xl border border-amber-500/45 bg-stone-900 hover:bg-stone-800 py-2.5 px-1.5 text-amber-100 cursor-pointer"
+              >
+                🎒 กระเป๋า/ร้าน
+              </button>
+              <button
+                type="button"
+                onClick={() => openFromMenu('wardrobe')}
+                className="rounded-2xl border border-amber-500/45 bg-stone-900 hover:bg-stone-800 py-2.5 px-1.5 text-amber-100 cursor-pointer"
+              >
+                👘 แต่งตัว
+              </button>
+              <button
+                type="button"
+                data-testid="dock-bank-btn"
+                onClick={() => openFromMenu('bank')}
+                className="rounded-2xl border border-emerald-400/60 bg-emerald-950/75 hover:bg-emerald-900 py-2.5 px-1.5 text-emerald-100 cursor-pointer"
+              >
+                🏦 ธนาคาร
+              </button>
+              <button
+                type="button"
+                data-testid="dock-passport-btn"
+                onClick={() => openFromMenu('passport')}
+                className="rounded-2xl border border-amber-400/70 bg-amber-950/75 hover:bg-amber-900 py-2.5 px-1.5 text-amber-200 cursor-pointer"
+              >
+                🛂 พาสปอร์ต ({Object.keys(progress.passportStamps ?? {}).length}/7)
+              </button>
+              <button
+                type="button"
+                data-testid="dock-dealership-btn"
+                onClick={() => openFromMenu('dealership')}
+                className="rounded-2xl border border-amber-500/45 bg-stone-900 hover:bg-stone-800 py-2.5 px-1.5 text-amber-100 cursor-pointer"
+              >
+                🚗 รถ ({progress.ownedVehicles.length}/5)
+              </button>
+              <button
+                type="button"
+                onClick={() => openFromMenu('friends')}
+                className="rounded-2xl border border-sky-400/55 bg-sky-950/75 hover:bg-sky-900 py-2.5 px-1.5 text-sky-100 cursor-pointer"
+              >
+                👥 เพื่อน ({progress.friends?.length ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => openFromMenu('music')}
+                className="rounded-2xl border border-amber-500/45 bg-stone-900 hover:bg-stone-800 py-2.5 px-1.5 text-amber-100 cursor-pointer"
+              >
+                🎵 เพลงเหนือ
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onCapturePhoto();
+                }}
+                className="rounded-2xl border border-pink-400/60 bg-pink-950/75 hover:bg-pink-900 py-2.5 px-1.5 text-pink-100 cursor-pointer"
+              >
+                📸 ถ่ายรูป
+              </button>
+              <button
+                type="button"
+                data-testid="hud-howto-btn"
+                onClick={() => openFromMenu('how_to_play')}
+                className="rounded-2xl border border-sky-400/60 bg-sky-950/75 hover:bg-sky-900 py-2.5 px-1.5 text-sky-100 cursor-pointer"
+              >
+                ❓ วิธีเล่น
+              </button>
+              <button
+                type="button"
+                onClick={() => openFromMenu('pause')}
+                className="rounded-2xl border border-amber-500/45 bg-stone-900 hover:bg-stone-800 py-2.5 px-1.5 text-amber-100 cursor-pointer"
+              >
+                ⚙️ ตั้งค่า
+              </button>
+            </div>
+
+            {/* Quick Vehicle / Incense Shortcuts */}
+            {(activeVeh || progress.currentZone === 'waterfall') && (
+              <div className="flex flex-wrap gap-2 font-lanna-ui text-xs font-bold">
+                {activeVeh && (
+                  <button
+                    type="button"
+                    data-testid="vehicle-mount-btn"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onToggleVehicleMount();
+                    }}
+                    className="flex-1 rounded-xl border border-amber-300 bg-amber-500 py-2 text-stone-950 cursor-pointer"
+                  >
+                    {mountedVehicle ? '🚶 ลงรถ [V]' : '🏍️ เรียก/ขับรถ [V]'}
+                  </button>
+                )}
+                {progress.currentZone === 'waterfall' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleIncense();
+                      setMenuOpen(false);
+                    }}
+                    className="flex-1 rounded-xl border border-rose-300 bg-rose-900 py-2 text-rose-100 cursor-pointer"
+                  >
+                    {progress.incenseLit ? t.incenseActive : t.incenseLitBtn}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Utility Controls Row */}
+            <div className="grid grid-cols-2 gap-2 font-lanna-ui text-xs">
+              <button
+                type="button"
+                onClick={onToggleMute}
+                className="rounded-xl border border-amber-500/40 bg-stone-900 py-2 font-bold text-amber-100 cursor-pointer"
+              >
+                {musicMuted ? '🔇 เปิดเพลง' : '🎵 ปิดเพลง'}
+              </button>
+              {onToggleGraphicsQuality && (
                 <button
                   type="button"
-                  data-testid="vehicle-engine-btn"
-                  onClick={onToggleEngineStart}
-                  className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1 font-lanna-ui text-xs font-bold ${
-                    progress.engineStarted
-                      ? 'border-emerald-300 bg-emerald-500 text-stone-950'
-                      : 'border-amber-300 bg-amber-500 text-stone-950'
-                  }`}
+                  data-testid="gfx-quality-toggle"
+                  onClick={onToggleGraphicsQuality}
+                  className="rounded-xl border border-amber-500/40 bg-stone-900 py-2 font-bold text-amber-100 cursor-pointer"
                 >
-                  {progress.engineStarted ? '🛑 ดับ [R]' : '🔑 สตาร์ท [R]'}
+                  {(progress.graphicsQuality ?? 'high') === 'low' ? '⚡ กราฟิก Low' : '✨ กราฟิก High'}
                 </button>
-                <button
-                  type="button"
-                  onClick={onToggleHeadlights}
-                  className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-1 font-lanna-ui text-xs font-bold ${
-                    progress.headlightsOn
-                      ? 'border-yellow-300 bg-yellow-500 text-stone-950'
-                      : 'border-stone-500 bg-stone-800 text-stone-200'
-                  }`}
-                >
-                  💡 [L]
-                </button>
-                <button
-                  type="button"
-                  onClick={onHonkHorn}
-                  className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400 bg-stone-900 hover:bg-stone-800 px-2 py-1 font-lanna-ui text-xs font-bold text-amber-200"
-                >
-                  📣 [B]
-                </button>
-              </>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowJoystick((v) => !v)}
+                className="rounded-xl border border-amber-500/40 bg-stone-900 py-2 font-bold text-amber-100 cursor-pointer"
+              >
+                {showJoystick ? '🕹️ ซ่อนจอย' : '🕹️ แสดงจอย'}
+              </button>
+              <button
+                type="button"
+                data-testid="toggle-quest-guide-btn"
+                onClick={onToggleQuestGuide}
+                className="rounded-xl border border-amber-500/40 bg-stone-900 py-2 font-bold text-amber-100 cursor-pointer"
+              >
+                {questGuideEnabled ? '🧭 ปิดลูกศรนำทาง' : '🧭 เปิดลูกศรนำทาง'}
+              </button>
+            </div>
+
+            {/* Weather & Camera Zoom */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <select
+                aria-label={t.weatherAria}
+                value={progress.weather}
+                onChange={(e) => onToggleWeather(e.target.value as WeatherType)}
+                className="flex-1 rounded-xl border border-amber-500/45 bg-stone-900 px-2.5 py-2 font-lanna-ui text-xs text-amber-100"
+              >
+                {(Object.keys(t.weatherOptions) as WeatherType[]).map((wKey) => (
+                  <option key={wKey} value={wKey}>
+                    {t.weatherOptions[wKey]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => onZoom(-2.5)}
+                className="rounded-xl border border-amber-500/40 bg-stone-900 px-3 py-2 text-xs text-amber-200 cursor-pointer"
+              >
+                🔍+
+              </button>
+              <button
+                type="button"
+                onClick={() => onZoom(2.5)}
+                className="rounded-xl border border-amber-500/40 bg-stone-900 px-3 py-2 text-xs text-amber-200 cursor-pointer"
+              >
+                🔍-
+              </button>
+              <button
+                type="button"
+                onClick={onResetCamera}
+                className="rounded-xl border border-amber-500/40 bg-stone-900 px-3 py-2 text-xs text-amber-200 cursor-pointer"
+              >
+                🎯
+              </button>
+            </div>
+
+            {/* Reset / Start New Life with In-App Confirmation */}
+            {onResetGame && (
+              <div className="border-t border-rose-500/25 pt-3">
+                {!confirmReset ? (
+                  <button
+                    type="button"
+                    data-testid="menu-reset-game-btn"
+                    onClick={() => setConfirmReset(true)}
+                    className="w-full rounded-xl border border-rose-400/60 bg-rose-950/60 hover:bg-rose-900/80 py-2 font-lanna-ui text-xs font-bold text-rose-200 cursor-pointer"
+                  >
+                    ♻️ เริ่มต้นชีวิตใหม่ (รีเซ็ตทั้งเกม)
+                  </button>
+                ) : (
+                  <div className="rounded-xl border border-rose-400 bg-rose-950/90 p-3 space-y-2 text-center">
+                    <p className="font-lanna-ui text-xs font-bold text-rose-100">
+                      ยืนยันล้างข้อมูลทั้งหมด (เงิน อาชีพ พาสปอร์ต ภารกิจ ไอเทม ดอกไม้ ตำแหน่ง เวลา ที่นั่ง)?
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        data-testid="menu-reset-confirm-btn"
+                        onClick={() => {
+                          setConfirmReset(false);
+                          setMenuOpen(false);
+                          onResetGame();
+                        }}
+                        className="flex-1 rounded-lg bg-rose-600 py-1.5 font-lanna-ui text-xs font-bold text-white cursor-pointer"
+                      >
+                        ยืนยันรีเซ็ต
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(false)}
+                        className="flex-1 rounded-lg bg-stone-800 py-1.5 font-lanna-ui text-xs font-bold text-stone-200 cursor-pointer"
+                      >
+                        ยกเลิก
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
       )}
 
-      {/* === ULTRA-MINIMAL COLLAPSIBLE BOTTOM DOCK === */}
-      <div
-        aria-hidden={hudCollapsed}
-        className={`fixed bottom-1.5 sm:bottom-2.5 left-1/2 -translate-x-1/2 w-fit max-w-[97vw] rounded-xl border border-amber-500/65 px-1.5 py-1 shadow-xl transition-all duration-300 ${
-          hudCollapsed ? 'opacity-0 translate-y-8 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
-        }`}
-        style={{ backgroundColor: 'rgba(20, 11, 7, 0.86)' }}
-      >
-        <div className="flex flex-nowrap items-center justify-start gap-0.5 overflow-x-auto lanna-scroll">
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('wardrobe')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
-          >
-            {t.wardrobeBtn}
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('catalog')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
-          >
-            {t.catalogBtn}
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('career')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
-          >
-            {t.careerBtn}
-          </button>
-          <button
-            type="button"
-            data-testid="dock-bank-btn"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('bank')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-emerald-400/70 bg-emerald-950/90 hover:bg-emerald-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-emerald-100 cursor-pointer"
-          >
-            🏦 ธนาคาร
-          </button>
-          <button
-            type="button"
-            data-testid="dock-dealership-btn"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('dealership')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
-          >
-            🚗 รถ ({progress.ownedVehicles.length}/5)
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('music')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-500/55 bg-stone-900/90 hover:bg-amber-800/80 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-100"
-          >
-            {t.musicBtn}
-          </button>
-          <button
-            type="button"
-            data-testid="dock-friends-btn"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('friends')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-sky-400/65 bg-sky-950/90 hover:bg-sky-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-sky-100 cursor-pointer"
-          >
-            👥 ({progress.friends?.length ?? 0})
-          </button>
-          <button
-            type="button"
-            data-testid="dock-passport-btn"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('passport')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/80 bg-amber-950/90 hover:bg-amber-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-amber-200 cursor-pointer"
-          >
-            🛂 พาสปอร์ต ({Object.keys(progress.passportStamps ?? {}).length}/7)
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={onCapturePhoto}
-            aria-label="ถ่ายภาพบันทึก"
-            className="shrink-0 whitespace-nowrap rounded-lg border border-pink-400/70 bg-pink-950/85 hover:bg-pink-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-pink-100 cursor-pointer"
-          >
-            📸 ถ่ายรูป
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onOpenModal('multiplayer')}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-emerald-500/65 bg-emerald-950/90 hover:bg-emerald-800 px-1.5 py-1 font-lanna-ui text-[11px] font-bold text-emerald-100"
-          >
-            🌐 ({peerCount})
-          </button>
-          {progress.currentZone === 'waterfall' && (
-            <button
-              type="button"
-              tabIndex={hudCollapsed ? -1 : 0}
-              onClick={onToggleIncense}
-              className={`shrink-0 whitespace-nowrap rounded-lg border px-1.5 py-1 font-lanna-ui text-[11px] font-bold ${
-                progress.incenseLit
-                  ? 'border-amber-300 bg-amber-600 text-stone-950'
-                  : 'border-rose-400 bg-rose-900 text-rose-100'
-              }`}
-            >
-              {progress.incenseLit ? t.incenseActive : t.incenseLitBtn}
-            </button>
-          )}
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => setShowJoystick((v) => !v)}
-            className={`shrink-0 whitespace-nowrap rounded-lg border px-1.5 py-1 font-lanna-ui text-[11px] ${
-              showJoystick
-                ? 'border-amber-400 bg-amber-800/60 text-amber-100 font-bold'
-                : 'border-amber-600/50 bg-stone-900 text-amber-200'
-            }`}
-          >
-            🕹️
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onZoom(-2.5)}
-            aria-label={t.zoomInAria}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-1.5 py-1 font-lanna-ui text-[11px] text-amber-200"
-          >
-            🔍+
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={() => onZoom(2.5)}
-            aria-label={t.zoomOutAria}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-1.5 py-1 font-lanna-ui text-[11px] text-amber-200"
-          >
-            🔍-
-          </button>
-          <button
-            type="button"
-            tabIndex={hudCollapsed ? -1 : 0}
-            onClick={onResetCamera}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-amber-600/50 bg-stone-900 hover:bg-stone-800 px-1.5 py-1 font-lanna-ui text-[11px] text-amber-200"
-          >
-            🎯
-          </button>
+      {/* Synchronized Spoken Southern Thai Caption Banner (pointer-events-none) */}
+      {voiceCaption && (
+        <div
+          data-testid="southern-voice-caption"
+          className="pointer-events-none fixed left-1/2 top-16 sm:top-20 z-40 -translate-x-1/2 max-w-[90vw] sm:max-w-lg rounded-2xl border-2 border-teal-300/90 bg-slate-950/90 px-4 py-2 text-center shadow-2xl"
+        >
+          <p className="font-lanna-ornate text-sm sm:text-base font-bold text-amber-200 leading-snug">
+            🔊 “{voiceCaption}”
+          </p>
         </div>
-      </div>
+      )}
     </div>
   );
 };

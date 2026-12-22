@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OriginId, StallDef, StallMerchandiseKind, ZoneId } from '../game/types';
-import { NPCS, ORIGINS, STALLS, TRAIN_STATIONS, ZONES } from '../game/worldData';
+import { HOMESTAY_LOST_ITEMS, MYSTERY_MOUNTAIN_CLUES, NPCS, ORIGINS, STALLS, TRAIN_STATIONS, ZONES } from '../game/worldData';
 import { attachWarriorArmor, buildChubbyCharacter, buildPetDog, ChubbyRig, disposeObject3D, DogRig } from './characterBuilder';
 import {
   buildBikeBoatRentalShop,
@@ -89,7 +89,12 @@ export interface InteractableTarget {
     | 'camera_shop'
     | 'silver_shop'
     | 'library_books'
-    | 'bank';
+    | 'bank'
+    | 'ride_ferris'
+    | 'ride_carousel'
+    | 'pick_flower'
+    | 'homestay_lost_item'
+    | 'mystery_clue';
   refId?: string;
   mesh?: THREE.Object3D;
 }
@@ -139,6 +144,9 @@ export interface BuiltZoneWorld {
     barricadeGroup?: THREE.Group;
     terrainMat?: THREE.MeshStandardMaterial;
     houseLights: THREE.PointLight[];
+    marketTrain?: { group: THREE.Group; warningLights: THREE.Mesh[]; z: number; speed: number };
+    homestayLostMeshes?: Record<string, THREE.Group>;
+    mysteryClueMeshes?: Record<string, THREE.Group>;
   };
   mpClaimPlots: Array<{ houseId: string; floors: 1 | 2; x: number; z: number; rotY: number; baseY: number }>;
   dispose: () => void;
@@ -409,6 +417,133 @@ function buildZoneLocalPavilion(zoneId: ZoneId, textures: ProceduralTextureSet):
   );
   sign.position.set(0, 3.7, 2.7);
   g.add(roof, bench, lantern, sign);
+  return g;
+}
+
+function buildCoconutPalm(scale = 1, lean = 0.22): THREE.Group {
+  const g = new THREE.Group();
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8b6239, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.68, side: THREE.DoubleSide });
+  const coconutMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.65 });
+
+  // Slightly curved segmented trunk
+  const segments = 5;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < segments; i++) {
+    const segH = 1.15 * scale;
+    const rTop = (0.16 - i * 0.016) * scale;
+    const rBot = (0.21 - i * 0.018) * scale;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH, 7), trunkMat);
+    const tilt = lean * (i / segments + 0.25);
+    seg.position.set(cx + Math.sin(tilt) * segH * 0.5, cy + segH * 0.5, 0);
+    seg.rotation.z = -tilt;
+    g.add(seg);
+    cx += Math.sin(tilt) * segH * 0.92;
+    cy += Math.cos(tilt) * segH * 0.92;
+  }
+
+  // Crown group (sways gently)
+  const crown = new THREE.Group();
+  crown.position.set(cx, cy, 0);
+  for (let c = 0; c < 3; c++) {
+    const ang = (c / 3) * Math.PI * 2;
+    const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14 * scale, 7, 7), coconutMat);
+    nut.position.set(Math.cos(ang) * 0.16 * scale, -0.14 * scale, Math.sin(ang) * 0.16 * scale);
+    crown.add(nut);
+  }
+  const frondCount = 7;
+  for (let f = 0; f < frondCount; f++) {
+    const ang = (f / frondCount) * Math.PI * 2;
+    const frondPivot = new THREE.Group();
+    frondPivot.rotation.y = ang;
+    const frond = new THREE.Mesh(new THREE.BoxGeometry(0.42 * scale, 0.05 * scale, 2.35 * scale), leafMat);
+    frond.position.set(0, -0.12 * scale, 1.18 * scale);
+    frond.rotation.x = 0.34;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.24 * scale, 0.95 * scale, 4), leafMat);
+    tip.rotation.x = Math.PI * 0.68;
+    tip.scale.set(1.2, 1, 0.2);
+    tip.position.set(0, -0.68 * scale, 2.45 * scale);
+    frondPivot.add(frond, tip);
+    crown.add(frondPivot);
+  }
+  g.add(crown);
+  return g;
+}
+
+function buildLimestoneKarst(height: number, radius: number, _textures: ProceduralTextureSet): THREE.Group {
+  const g = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: 0x8f8b7e,
+    roughness: 0.94,
+    metalness: 0.04,
+  });
+  const warmFaceMat = new THREE.MeshStandardMaterial({
+    color: 0xa69f8f,
+    roughness: 0.92,
+  });
+  const mossMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.88 });
+  const main = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.68, radius * 1.15, height, 8), stoneMat);
+  main.position.y = height * 0.5;
+  const shoulder = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.88, height * 0.48, 7), warmFaceMat);
+  shoulder.position.set(radius * 0.48, height * 0.24, radius * 0.25);
+  const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(radius * 0.86, 0), mossMat);
+  cap.scale.set(1.15, 0.42, 1.05);
+  cap.position.y = height * 0.96;
+  const bushSide = new THREE.Mesh(new THREE.DodecahedronGeometry(radius * 0.52, 0), mossMat);
+  bushSide.scale.set(1.1, 0.46, 0.9);
+  bushSide.position.set(radius * 0.48, height * 0.48, radius * 0.25);
+  g.add(main, shoulder, cap, bushSide);
+  return g;
+}
+
+function buildMangroveTree(scale = 1): THREE.Group {
+  const g = new THREE.Group();
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.92 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+  // Arched prop roots rising out of coastal water
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2;
+    const root = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * scale, 0.08 * scale, 1.7 * scale, 6), barkMat);
+    root.position.set(Math.cos(ang) * 0.55 * scale, 0.6 * scale, Math.sin(ang) * 0.55 * scale);
+    root.rotation.z = -Math.cos(ang) * 0.55;
+    root.rotation.x = Math.sin(ang) * 0.55;
+    g.add(root);
+  }
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.24 * scale, 1.8 * scale, 7), barkMat);
+  stem.position.y = 1.9 * scale;
+  const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35 * scale, 1), leafMat);
+  canopy.scale.set(1.2, 0.78, 1.15);
+  canopy.position.y = 3.1 * scale;
+  g.add(stem, canopy);
+  return g;
+}
+
+function buildRubberOrFruitTree(isDurian: boolean, scale = 1): THREE.Group {
+  const g = new THREE.Group();
+  const barkMat = new THREE.MeshStandardMaterial({ color: isDurian ? 0x6b4423 : 0x78716c, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: isDurian ? 0x166534 : 0x4d7c0f, roughness: 0.8 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.22 * scale, 2.8 * scale, 7), barkMat);
+  trunk.position.y = 1.4 * scale;
+  const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25 * scale, 0), leafMat);
+  crown.scale.set(1.05, 0.95, 1.05);
+  crown.position.y = 3.1 * scale;
+  g.add(trunk, crown);
+  if (isDurian) {
+    // Hanging green durians
+    const durianMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.85 });
+    for (let i = 0; i < 3; i++) {
+      const ang = (i / 3) * Math.PI * 2;
+      const d = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2 * scale, 0), durianMat);
+      d.position.set(Math.cos(ang) * 0.55 * scale, 2.25 * scale, Math.sin(ang) * 0.55 * scale);
+      g.add(d);
+    }
+  } else {
+    // Rubber tree latex cup attached to trunk
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * scale, 0.08 * scale, 0.14 * scale, 6), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    cup.position.set(0.22 * scale, 1.0 * scale, 0);
+    g.add(cup);
+  }
   return g;
 }
 
@@ -1150,6 +1285,9 @@ export function buildZoneWorld(
   let houseDoors: { left: THREE.Group; right: THREE.Group; isOpen: boolean } | undefined;
   let lostCameraMesh: THREE.Group | undefined;
   let caveHerbMesh: THREE.Group | undefined;
+  let marketTrain: { group: THREE.Group; warningLights: THREE.Mesh[]; z: number; speed: number } | undefined;
+  const homestayLostMeshes: Record<string, THREE.Group> = {};
+  const mysteryClueMeshes: Record<string, THREE.Group> = {};
   let carousel: THREE.Group | undefined;
   let ferrisWheel: THREE.Group | undefined;
   let ghost: THREE.Group | undefined;
@@ -1546,16 +1684,27 @@ export function buildZoneWorld(
     root.add(wfHut);
     indoorRoofBounds.push({ minX: hutX - 2.6, maxX: hutX + 2.6, minZ: hutZ - 2.2, maxZ: hutZ + 2.2 });
 
-    // 3 Climbable Stepped Stone Viewing Tiers leading up beside the falls (wide smooth steps, never get stuck!)
+    // 5 Wide Walkable Stepped Stone Viewing Tiers leading smoothly up to the Upper Waterfall Check-In!
     const tierMat = new THREE.MeshStandardMaterial({ map: textures.mountainRock, color: 0xcbd5e1, roughness: 0.85 });
-    for (let ti = 0; ti < 3; ti++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.65, 3.4), tierMat);
-      const sx = -12.5 + ti * 1.4;
-      const sz = -10.0 - ti * 3.0;
-      const sy = groundHeightAt(sx, sz) + 0.3 + ti * 0.45;
+    for (let ti = 0; ti < 5; ti++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.72, 3.2), tierMat);
+      const sx = -12.5;
+      const sz = -5.5 - ti * 3.0;
+      const sy = groundHeightAt(sx, sz) + 0.25 + ti * 0.62;
       step.position.set(sx, sy, sz);
       root.add(step);
     }
+    const upperTopY = groundHeightAt(-12.5, -17.5) + 0.62 + 4 * 0.62;
+    interactables.push({
+      id: 'waterfall_upper_viewpoint',
+      labelTh: 'จุดเช็กอินด้านบนน้ำตกผาหลวง 📸',
+      subLabelTh: 'ชมวิวน้ำตกมุมสูงและกดถ่ายภาพประทับตรา!',
+      x: -12.5,
+      y: upperTopY,
+      z: -17.5,
+      radius: 3.6,
+      kind: 'photo_spot',
+    });
 
     // Colorful Swimming Koi / Stream Fish in the Emerald Waterfall Pool! (Ghost removed completely!)
     const fishColors = [0xf97316, 0xfef08a, 0xf43f5e, 0x38bdf8, 0xfb923c, 0xf8fafc];
@@ -1617,11 +1766,13 @@ export function buildZoneWorld(
     barricadeGroup.visible = false;
     root.add(barricadeGroup);
 
-    for (let i = 0; i < 28; i++) {
-      const tx = Math.cos(i * 2.1) * (14 + (i % 4) * 5);
-      const tz = -18 + (i % 7) * 6;
+    for (let i = 0; i < 16; i++) {
+      const tx = Math.cos(i * 2.15) * (16 + (i % 3) * 6);
+      const tz = -18 + (i % 6) * 7;
       if (Math.hypot(tx - hx, tz - hz) < 8) continue;
-      const tree = buildCompositeTree(trunkMat, i % 2 === 0 ? 0x15803d : 0x166534, 1.25);
+      // Keep the entire waterfall view, pool, rainbow & stone stair trail wide open!
+      if (Math.abs(tx) < 14.5 && tz > -24 && tz < 22) continue;
+      const tree = buildCompositeTree(trunkMat, i % 2 === 0 ? 0x15803d : 0x166534, 1.2);
       tree.position.set(tx, groundHeightAt(tx, tz), tz);
       root.add(tree);
     }
@@ -1861,6 +2012,44 @@ export function buildZoneWorld(
       root.add(pole);
       colliders.push({ x: px, z: -0.5, rx: 0.3, rz: 0.3 });
     });
+
+    // 3 Mystery Mountain Stamp Clues (replacing removed Auntie Oun quest)
+    MYSTERY_MOUNTAIN_CLUES.forEach((clue, ci) => {
+      const cy = groundHeightAt(clue.x, clue.z);
+      const marker = new THREE.Group();
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.44, 1.35, 8),
+        new THREE.MeshStandardMaterial({ map: textures.mountainRock, color: 0x94a3b8, roughness: 0.72 }),
+      );
+      pillar.position.y = 0.68;
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 0),
+        new THREE.MeshStandardMaterial({
+          color: ci === 0 ? 0x38bdf8 : ci === 1 ? 0xa78bfa : 0xfbbf24,
+          emissive: ci === 0 ? 0x0284c7 : ci === 1 ? 0x7c3aed : 0xd97706,
+          emissiveIntensity: 1.1,
+          roughness: 0.25,
+        }),
+      );
+      orb.position.y = 1.75;
+      marker.add(pillar, orb);
+      marker.position.set(clue.x, cy, clue.z);
+      root.add(marker);
+      mysteryClueMeshes[clue.id] = marker;
+      interactables.push({
+        id: `clue_${clue.id}`,
+        labelTh: `🔎 ${clue.nameTh}`,
+        subLabelTh: clue.clueTh,
+        x: clue.x,
+        y: cy,
+        z: clue.z,
+        radius: 3.6,
+        kind: 'mystery_clue',
+        refId: clue.id,
+        mesh: marker,
+      });
+    });
+
     // Viewpoint wooden benches (truly sit-able!)
     [-2.4, 2.4].forEach((bx, bi) => {
       const bench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.65), new THREE.MeshStandardMaterial({ map: textures.teakWood, roughness: 0.78 }));
@@ -2345,9 +2534,11 @@ export function buildZoneWorld(
     const otRoadMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.86 });
     const mainAve = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.08, 56), otRoadMat);
     mainAve.position.set(0, 0.04, 4);
-    const obsSpur = new THREE.Mesh(new THREE.BoxGeometry(28, 0.08, 4.4), otRoadMat);
-    obsSpur.position.set(-14, 0.04, 6);
-    root.add(mainAve, obsSpur);
+    const obsSpur = new THREE.Mesh(new THREE.BoxGeometry(20, 0.08, 4.4), otRoadMat);
+    obsSpur.position.set(9, 0.04, 15.5);
+    const bankSpur = new THREE.Mesh(new THREE.BoxGeometry(28, 0.08, 4.4), otRoadMat);
+    bankSpur.position.set(-14, 0.04, 4);
+    root.add(mainAve, obsSpur, bankSpur);
 
     // Distinct Heritage Shophouses — ALL single-story, 100% ENTERABLE & INTERACTIVE!
     const shopConfigs: Array<{
@@ -2421,20 +2612,20 @@ export function buildZoneWorld(
       });
     });
 
-    // Relocated Side Landmark: หอดูดาวเวียงเหนือ (Observatory) on RIGHT side (28, 4) facing promenade
+    // Relocated Landmark: หอดูดาวเวียงเหนือ placed RIGHT NEXT TO ห้องสมุดเวียงเหนือ (17, 2) -> (17, 15.5) facing promenade (-X)
     const observatory = buildObservatoryBuilding(textures, houseLights);
-    observatory.position.set(28, 0, 4);
+    observatory.position.set(17, 0, 15.5);
     observatory.rotation.y = -Math.PI / 2;
     root.add(observatory);
-    indoorRoofBounds.push({ minX: 20.5, maxX: 35.5, minZ: -3.5, maxZ: 11.5 });
-    colliders.push({ x: 34.0, z: 4, rx: 0.65, rz: 5.2 });
+    indoorRoofBounds.push({ minX: 9.5, maxX: 24.5, minZ: 8.0, maxZ: 23.0 });
+    colliders.push({ x: 23.0, z: 15.5, rx: 0.65, rz: 5.2 });
     interactables.push({
       id: 'oldtown_observatory',
-      labelTh: 'หอดูดาวเวียงเหนือ (รับของสวมใส่ลับประจำฤดู)',
-      subLabelTh: 'กด [E] ส่องกล้องดูดาว & ปลดล็อกไอเทมสวมใส่ลับประจำฤดู!',
-      x: 22.8,
+      labelTh: 'หอดูดาวเวียงเหนือ (เปิดเฉพาะกลางคืน 18:30–05:30 น.)',
+      subLabelTh: 'ข้างห้องสมุดเมืองเก่า • กด [E] ส่องกล้องดูดาว & รับของลับประจำฤดู!',
+      x: 11.4,
       y: 0.58,
-      z: 4,
+      z: 15.5,
       radius: 4.8,
       kind: 'observatory',
       mesh: observatory,
@@ -2602,19 +2793,85 @@ export function buildZoneWorld(
         root.add(pennant);
       }
     }
-    // 6 Long Wooden Dining Tables along Center Aisle — ALL truly sit-able!
-    [-11, -7, -2.5, 2.5, 7, 11].forEach((tz, ti) => {
+    // Folding Umbrella Train Market (ตลาดร่มหุบ): Railway track straight down center (x = 0)!
+    const mmTrack = buildRailwayTrackSegment(58, textures);
+    mmTrack.rotation.y = Math.PI / 2;
+    mmTrack.position.set(0, 0.01, 0);
+    root.add(mmTrack);
+
+    // Crossing Warning Signal Poles & Blinking Lights
+    const warningLights: THREE.Mesh[] = [];
+    [
+      [-2.8, -18],
+      [2.8, 18],
+    ].forEach(([wx, wz]) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.8, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      pole.position.set(wx, 1.9, wz);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.44, 0.24), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+      box.position.set(wx, 3.55, wz);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      lamp.position.set(wx, 3.55, wz + (wz > 0 ? 0.16 : -0.16));
+      warningLights.push(lamp);
+      root.add(pole, box, lamp);
+    });
+
+    // Animated Folding-Market Train passing smoothly through center aisle
+    const mTrain = new THREE.Group();
+    const locoBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 2.35, 5.4),
+      new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.38, metalness: 0.32 }),
+    );
+    locoBody.position.set(0, 1.55, 0);
+    const locoStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(1.96, 0.35, 5.45),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.32 }),
+    );
+    locoStripe.position.set(0, 1.25, 0);
+    const locoRoof = new THREE.Mesh(
+      new THREE.BoxGeometry(2.05, 0.26, 5.5),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 }),
+    );
+    locoRoof.position.set(0, 2.82, 0);
+    const headlamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+    );
+    headlamp.position.set(0, 1.9, 2.75);
+    const coach = new THREE.Mesh(
+      new THREE.BoxGeometry(1.85, 2.2, 5.0),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42 }),
+    );
+    coach.position.set(0, 1.48, -5.8);
+    const coachBand = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 0.42, 5.05),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.4 }),
+    );
+    coachBand.position.set(0, 1.45, -5.8);
+    mTrain.add(locoBody, locoStripe, locoRoof, headlamp, coach, coachBand);
+    mTrain.position.set(0, 0.14, -30);
+    root.add(mTrain);
+    marketTrain = { group: mTrain, warningLights, z: -30, speed: 5.5 };
+
+    // 6 Long Wooden Dining Tables neatly flanking the railway track — ALL truly sit-able!
+    [
+      [-4.8, -11],
+      [-4.8, -2.5],
+      [-4.8, 6.5],
+      [4.8, -11],
+      [4.8, -2.5],
+      [4.8, 6.5],
+    ].forEach(([tx, tz], ti) => {
       const tbl = buildLongWoodenDiningTable(textures, true);
-      tbl.position.set(0, 0, tz);
+      tbl.position.set(tx, 0, tz);
       root.add(tbl);
-      colliders.push({ x: 0, z: tz, rx: 1.5, rz: 0.45 });
+      colliders.push({ x: tx, z: tz, rx: 1.45, rz: 0.45 });
       interactables.push({
         id: `mm_seat_${ti}`,
-        labelTh: `โต๊ะไม้นั่งกินอาหารกาดเช้า #${ti + 1}`,
-        subLabelTh: 'กด [E] นั่งพักกินหมูปิ้ง-โจ๊กร้อนๆ กลางสายหมอก',
-        x: 0,
+        labelTh: `โต๊ะไม้นั่งกินอาหารตลาดร่มหุบ #${ti + 1}`,
+        subLabelTh: 'กดนั่งพักกินหมูปิ้ง-โจ๊กร้อนๆ ชมรถไฟผ่านกลางตลาด',
+        x: tx,
         y: 0,
-        z: tz + 0.85,
+        z: tz + 0.9,
         radius: 2.5,
         kind: 'sit_seat',
       });
@@ -2637,12 +2894,12 @@ export function buildZoneWorld(
       mesh: restroom,
     });
 
-    // Claimable Empty Stalls for Player to Sell Bag Items!
+    // Claimable Empty Stalls flanking the railway track so players can sell safely without blocking train!
     [
-      { id: 'mm_own_stall_1', x: 0, z: -15 },
-      { id: 'mm_own_stall_2', x: 0, z: 16 },
+      { id: 'mm_own_stall_1', x: -5.2, z: -16 },
+      { id: 'mm_own_stall_2', x: 5.2, z: 16 },
     ].forEach((s) => {
-      const emptyStall = buildStallMesh('#0ea5e9', textures, undefined, 'แผงว่างให้เช่าขายของเอง', 'กด [E] เพื่อนำของในกระเป๋าวางขาย!');
+      const emptyStall = buildStallMesh('#0ea5e9', textures, undefined, 'แผงว่างให้เช่าขายของเอง', 'กดเพื่อนำของในกระเป๋าวางขาย!');
       emptyStall.position.set(s.x, 0, s.z);
       root.add(emptyStall);
       interactables.push({
@@ -2849,6 +3106,28 @@ export function buildZoneWorld(
         radius: 3.2,
         kind: 'workstation_temple_fair',
       },
+      {
+        id: 'ws_night_carousel',
+        labelTh: 'ม้าหมุนแสงไฟเวียงเหนือ 🎠 (ขึ้นเล่นได้!)',
+        subLabelTh: 'กด [E] ขึ้นขี่ม้าหมุน พร้อมชวนเพื่อนหรือชาวบ้านมาเล่นด้วยกัน!',
+        x: -14,
+        y: 0,
+        z: -18.8,
+        radius: 4.2,
+        kind: 'ride_carousel',
+        mesh: carousel,
+      },
+      {
+        id: 'ws_night_ferris',
+        labelTh: 'ชิงช้าสวรรค์ชมเมือง 🎡 (ขึ้นเล่นได้!)',
+        subLabelTh: 'กด [E] ขึ้นกระเช้าชิงช้าสวรรค์ ชมวิวกลางคืนกับเพื่อน!',
+        x: 14,
+        y: 0,
+        z: -18.8,
+        radius: 4.2,
+        kind: 'ride_ferris',
+        mesh: ferrisBase,
+      },
     );
   } else if (zoneId === 'homestay') {
     // Distinct Valley Resort Atmosphere: Lush Green Cliff + Waterfall Cascade + Walkable Resort Cabins w/ Sleepable Beds + Cafe
@@ -3004,19 +3283,19 @@ export function buildZoneWorld(
       },
     );
 
-    // === HOMESTAY HUB: Bike Rental Shop + Boat Dock + Rowboats + Integrated Flower Garden ===
+    // === HOMESTAY HUB: Bike Rental Shop moved to EAST apron (14.5, 19.5) so it NEVER blocks the Valley Cafe (-10, 10)! ===
     const rentalShop = buildBikeBoatRentalShop(textures, houseLights);
-    rentalShop.position.set(-10.5, groundHeightAt(-10.5, 20.0), 20.0);
+    rentalShop.position.set(14.5, groundHeightAt(14.5, 19.5), 19.5);
     root.add(rentalShop);
-    indoorRoofBounds.push({ minX: -14.6, maxX: -6.4, minZ: 17.1, maxZ: 22.9 });
-    colliders.push({ x: -10.5, z: 17.5, rx: 4.0, rz: 0.4 });
+    indoorRoofBounds.push({ minX: 10.4, maxX: 18.6, minZ: 16.6, maxZ: 22.4 });
+    colliders.push({ x: 14.5, z: 17.0, rx: 4.0, rz: 0.4 });
     interactables.push({
       id: 'homestay_bike_boat_rental',
       labelTh: 'ร้านเช่าจักรยาน & ท่าเรือพายโฮมสเตย์ (ลุงสมพงษ์)',
       subLabelTh: 'จักรยาน ๒๔ ชม. • เรือพาย 06:00–20:00 น. • ภารกิจจักรยาน ๕ แบบ!',
-      x: -10.5,
-      y: groundHeightAt(-10.5, 23.0),
-      z: 23.0,
+      x: 14.5,
+      y: groundHeightAt(14.5, 22.5),
+      z: 22.5,
       radius: 4.2,
       kind: 'bike_rental',
       mesh: rentalShop,
@@ -3042,43 +3321,93 @@ export function buildZoneWorld(
       id: 'hs_dock_seat',
       labelTh: 'ม้านั่งท่าเรือพายโฮมสเตย์',
       subLabelTh: 'กด [E] นั่งห้อยขาริมน้ำชมเรือพาย',
-      x: 8.5,
-      y: dy,
-      z: 1.4,
-      radius: 2.6,
+      x: 9.8,
+      y: groundHeightAt(9.8, 2.2),
+      z: 2.2,
+      radius: 2.8,
       kind: 'sit_seat',
     });
 
-    // Integrated Flower Garden Beds & Pink Rose Arch right inside the Homestay Grounds!
+    // Integrated Flower Garden Beds & Pink Rose Arch raised cleanly ON DRY LAND (clear of stream x ∈ [0.6, 7.4]!)
     const hsBedColors = [0xec4899, 0xa855f7, 0xfacc15, 0x38bdf8, 0xf43f5e, 0xf97316];
     [
-      { x: -16, z: -12 },
-      { x: -8, z: -12 },
-      { x: 2, z: 14 },
-      { x: 10, z: 14 },
+      { x: -18, z: -12 },
+      { x: -9, z: -12 },
+      { x: 12.5, z: 13.5 },
+      { x: 19.5, z: 13.5 },
     ].forEach((bed, bi) => {
-      const by = groundHeightAt(bed.x, bed.z);
+      const by = groundHeightAt(bed.x, bed.z) + 0.08;
       const soil = new THREE.Mesh(
-        new THREE.BoxGeometry(5.2, 0.2, 3.8),
+        new THREE.BoxGeometry(5.2, 0.3, 3.8),
         new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 }),
       );
-      soil.position.set(bed.x, by + 0.1, bed.z);
+      soil.position.set(bed.x, by + 0.15, bed.z);
       root.add(soil);
       const bMat = new THREE.MeshStandardMaterial({ color: hsBedColors[bi % hsBedColors.length], roughness: 0.55 });
       for (let rx = -1.6; rx <= 1.6; rx += 1.05) {
         for (let rz = -1.1; rz <= 1.1; rz += 1.1) {
           const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), bMat);
           bloom.scale.y = 0.72;
-          bloom.position.set(bed.x + rx, by + 0.36, bed.z + rz);
+          bloom.position.set(bed.x + rx, by + 0.44, bed.z + rz);
           root.add(bloom);
         }
       }
+      interactables.push({
+        id: `hs_pick_flower_${bi}`,
+        labelTh: bi % 2 === 0 ? 'เก็บดอกลาเวนเดอร์สายหมอก' : 'เก็บดอกดาวเรืองทองคำ',
+        subLabelTh: 'เก็บใส่ตะกร้าแล้วนำไปแลกรางวัลกับ NPC ได้',
+        x: bed.x,
+        y: by,
+        z: bed.z + 2.1,
+        radius: 3.0,
+        kind: 'pick_flower',
+        refId: bi % 2 === 0 ? 'lavender_mist' : 'marigold_sun',
+      });
     });
+
+    // 3 Lost Items placed strictly on DRY LAND around the Homestay flower garden
+    HOMESTAY_LOST_ITEMS.forEach((lost) => {
+      const ly = groundHeightAt(lost.x, lost.z);
+      const grp = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 1),
+        new THREE.MeshStandardMaterial({
+          color: new THREE.Color(lost.colorHex),
+          emissive: new THREE.Color(lost.colorHex),
+          emissiveIntensity: 0.9,
+          roughness: 0.25,
+        }),
+      );
+      box.position.y = 0.52;
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.45, 18),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }),
+      );
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.08;
+      grp.add(box, halo);
+      grp.position.set(lost.x, ly, lost.z);
+      root.add(grp);
+      homestayLostMeshes[lost.id] = grp;
+      interactables.push({
+        id: `hs_lost_${lost.id}`,
+        labelTh: `✨ เก็บของหาย: ${lost.nameTh}`,
+        subLabelTh: lost.clueTh,
+        x: lost.x,
+        y: ly,
+        z: lost.z,
+        radius: 3.2,
+        kind: 'homestay_lost_item',
+        refId: lost.id,
+        mesh: grp,
+      });
+    });
+
     const hsRoseArch = new THREE.Mesh(
       new THREE.TorusGeometry(2.6, 0.26, 10, 22, Math.PI),
       new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.3 }),
     );
-    hsRoseArch.position.set(6, groundHeightAt(6, 11.2) + 0.2, 11.2);
+    hsRoseArch.position.set(16, groundHeightAt(16, 10.2) + 0.25, 10.2);
     root.add(hsRoseArch);
 
     // Cafe veranda bench (sit-able!)
@@ -3263,6 +3592,28 @@ export function buildZoneWorld(
         kind: 'photo_spot',
         mesh: roseArch,
       },
+      {
+        id: 'fg_pick_cosmos',
+        labelTh: 'เก็บดอกคอสมอสสีชมพู',
+        subLabelTh: 'นำไปแลกเงินและของขวัญกับแม่บัวแก้วหรือ NPC',
+        x: -6.2,
+        y: 0,
+        z: 4,
+        radius: 3.4,
+        kind: 'pick_flower',
+        refId: 'cosmos_pink',
+      },
+      {
+        id: 'fg_pick_euang',
+        labelTh: 'เก็บดอกเอื้องผึ้งล้านนา',
+        subLabelTh: 'ดอกไม้หายากประจำสวน แลกราคาดี!',
+        x: 6.2,
+        y: 0,
+        z: 4,
+        radius: 3.4,
+        kind: 'pick_flower',
+        refId: 'euang_phung',
+      },
     );
   }
 
@@ -3328,18 +3679,30 @@ export function buildZoneWorld(
     stationGroup.rotation.y = 0;
     root.add(stationGroup);
 
-    interactables.push({
-      id: `train_station_${zoneId}`,
-      labelTh: `${zoneStation.stationNameTh} (ขึ้นรถไฟเดินทาง)`,
-      subLabelTh: 'ซื้อตั๋วโดยสารรถไฟสายเหนือเชื่อมครบทั้ง ๘ พื้นที่!',
-      x: zoneStation.platformX,
-      y: stationY + 0.42,
-      z: zoneStation.platformZ - 0.6,
-      radius: 5.0,
-      kind: 'train_station',
-      refId: zoneId,
-      mesh: stationGroup,
-    });
+    interactables.push(
+      {
+        id: `train_station_${zoneId}`,
+        labelTh: `${zoneStation.stationNameTh} (ขึ้นรถไฟเดินทาง)`,
+        subLabelTh: 'ซื้อตั๋วโดยสารรถไฟสายเหนือเชื่อมครบทั้ง ๘ พื้นที่!',
+        x: zoneStation.platformX - 0.9,
+        y: stationY + 0.42,
+        z: zoneStation.platformZ - 1.5,
+        radius: 5.0,
+        kind: 'train_station',
+        refId: zoneId,
+        mesh: stationGroup,
+      },
+      {
+        id: `train_bench_${zoneId}`,
+        labelTh: `ม้านั่งรอรถไฟ ${zoneStation.stationNameTh}`,
+        subLabelTh: 'กด [E] นั่งพักรอขบวนรถไฟสายเหนือ',
+        x: zoneStation.platformX + 2.4,
+        y: stationY + 0.42,
+        z: zoneStation.platformZ - 0.8,
+        radius: 2.8,
+        kind: 'sit_seat',
+      },
+    );
   }
 
   // Floating Yi Peng Sky Lanterns
@@ -3410,9 +3773,9 @@ export function buildZoneWorld(
       { x0: -7, z0: 0, x1: 7, z1: 0, topColor: '#b91c1c', sinhColor: '#334155' },
     ],
     morning_market: [
-      { x0: -4, z0: 14, x1: -4, z1: -14, topColor: '#059669', sinhColor: '#7c2d12' },
-      { x0: 4, z0: -12, x1: 4, z1: 14, topColor: '#d97706', sinhColor: '#1e3a8a' },
-      { x0: -6, z0: 18, x1: 6, z1: 18, topColor: '#dc2626', sinhColor: '#365314' },
+      { x0: -7.2, z0: 14, x1: -7.2, z1: -14, topColor: '#059669', sinhColor: '#7c2d12' },
+      { x0: 7.2, z0: -12, x1: 7.2, z1: 14, topColor: '#d97706', sinhColor: '#1e3a8a' },
+      { x0: -7.2, z0: 18, x1: -3.2, z1: 18, topColor: '#dc2626', sinhColor: '#365314' },
     ],
     night_market: [
       { x0: -6, z0: 12, x1: -6, z1: -8, topColor: '#db2777', sinhColor: '#4c1d95' },
@@ -3477,6 +3840,153 @@ export function buildZoneWorld(
   );
   root.add(fireflies);
 
+  // === SOUTHERN THAILAND COASTAL WORLD OVERHAUL ("ชาวเลปักษ์ใต้") ===
+  const isAndamanSide =
+    zoneId === 'village' || zoneId === 'waterfall' || zoneId === 'mountain' || zoneId === 'flower_garden';
+
+  // Surrounding deep turquoise/indigo Southern Ocean horizon plane
+  const oceanColor = isAndamanSide ? 0x0284c7 : 0x0f766e;
+  const oceanRim = new THREE.Mesh(
+    new THREE.RingGeometry(46, 175, 48),
+    new THREE.MeshStandardMaterial({
+      color: oceanColor,
+      roughness: 0.22,
+      metalness: 0.18,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+    }),
+  );
+  oceanRim.rotation.x = -Math.PI / 2;
+  oceanRim.position.y = -0.35;
+  root.add(oceanRim);
+  waterSurfaces.push(oceanRim);
+
+  // Abundant swaying Coconut Palms ringing every Southern coastal zone
+  const palmRingCoords: Array<[number, number, number]> = [
+    [-34, -22, 1.15],
+    [-36, 8, 1.0],
+    [-30, 26, 1.08],
+    [34, -20, 1.18],
+    [36, 6, 0.96],
+    [31, 24, 1.12],
+    [-16, -38, 1.1],
+    [18, -38, 1.05],
+    [-18, 38, 0.95],
+    [20, 38, 1.02],
+  ];
+  palmRingCoords.forEach(([px, pz, sc], pi) => {
+    const palm = buildCoconutPalm(sc, (pi % 2 === 0 ? 1 : -1) * 0.24);
+    palm.position.set(px, groundHeightAt(px, pz), pz);
+    palm.rotation.y = pi * 1.1;
+    root.add(palm);
+    tungs.push({ mesh: palm, phase: pi * 0.65 });
+    colliders.push({ x: px, z: pz, rx: 0.55, rz: 0.55 });
+  });
+
+  if (isAndamanSide) {
+    // Dramatic towering Andaman Limestone Karst Cliffs rising out of the sea
+    const karstCoords: Array<[number, number, number, number]> = [
+      [-58, -52, 24, 8.5],
+      [56, -54, 28, 9.5],
+      [-64, 10, 19, 7.2],
+      [64, 14, 21, 7.8],
+      [0, -68, 31, 11.0],
+    ];
+    karstCoords.forEach(([kx, kz, kh, kr]) => {
+      const karst = buildLimestoneKarst(kh, kr, textures);
+      karst.position.set(kx, -1.2, kz);
+      root.add(karst);
+    });
+
+    // Extra Mangrove Forest along water edges in flower_garden ("ป่าโกงกางและเกาะปะการัง")
+    if (zoneId === 'flower_garden') {
+      [
+        [-22, 18],
+        [-20, 24],
+        [22, 16],
+        [24, 22],
+        [-14, -22],
+        [16, -24],
+      ].forEach(([mx, mz], mi) => {
+        const mg = buildMangroveTree(0.95 + (mi % 2) * 0.18);
+        mg.position.set(mx, groundHeightAt(mx, mz) - 0.15, mz);
+        root.add(mg);
+        colliders.push({ x: mx, z: mz, rx: 0.85, rz: 0.85 });
+      });
+    }
+
+    // Elevated BTS Skytrain Viaduct Pillars & Sign near station
+    const btsSignTex = createThaiSignTexture(
+      'BTS อันดามัน (ลอยฟ้า)',
+      'เชื่อมฝั่งอ่าวไทย ↔ อันดามัน • ชาวเลปักษ์ใต้',
+      '#0284c7',
+    );
+    const btsArch = new THREE.Group();
+    btsArch.position.set(0, groundHeightAt(0, 31), 35.8);
+    const btsBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(28, 0.75, 1.8),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.2 }),
+    );
+    btsBeam.position.y = 5.6;
+    const btsPillarL = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.52, 5.6, 8),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }),
+    );
+    btsPillarL.position.set(-10, 2.8, 0);
+    const btsPillarR = btsPillarL.clone();
+    btsPillarR.position.set(10, 2.8, 0);
+    const btsSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.6, 1.7),
+      new THREE.MeshBasicMaterial({ map: btsSignTex, side: THREE.DoubleSide }),
+    );
+    btsSign.position.set(0, 6.8, -0.95);
+    btsArch.add(btsBeam, btsPillarL, btsPillarR, btsSign);
+    root.add(btsArch);
+  } else {
+    // Gulf of Thailand Side: Underground MRT Station Portal Sign
+    const mrtSignTex = createThaiSignTexture(
+      'MRT อ่าวไทย (ใต้ดิน)',
+      'ทางเชื่อมใต้ดิน ↔ BTS อันดามัน • ชาวเลปักษ์ใต้',
+      '#0f766e',
+    );
+    const mrtPortal = new THREE.Group();
+    mrtPortal.position.set(0, groundHeightAt(0, 31), 34.5);
+    const canopy = new THREE.Mesh(
+      new THREE.BoxGeometry(11.5, 0.4, 3.6),
+      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.35, metalness: 0.3 }),
+    );
+    canopy.position.y = 4.2;
+    const postL = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 4.2, 0.38),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }),
+    );
+    postL.position.set(-5.2, 2.1, 0);
+    const postR = postL.clone();
+    postR.position.set(5.2, 2.1, 0);
+    const mrtSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.6, 1.7),
+      new THREE.MeshBasicMaterial({ map: mrtSignTex, side: THREE.DoubleSide }),
+    );
+    mrtSign.position.set(0, 5.1, -1.85);
+    mrtPortal.add(canopy, postL, postR, mrtSign);
+    root.add(mrtPortal);
+
+    // Rubber Plantation & Durian/Fruit Orchard rows in homestay ("สวนยางและสวนผลไม้ฝั่งอ่าวไทย")
+    if (zoneId === 'homestay') {
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 4; col++) {
+          const rx = 18 + row * 5.2;
+          const rz = -12 + col * 6.5;
+          const tree = buildRubberOrFruitTree(col % 2 === 1, 1.05);
+          tree.position.set(rx, groundHeightAt(rx, rz), rz);
+          root.add(tree);
+          colliders.push({ x: rx, z: rz, rx: 0.5, rz: 0.5 });
+        }
+      }
+    }
+  }
+
   return {
     root,
     groundHeightAt,
@@ -3511,6 +4021,9 @@ export function buildZoneWorld(
       barricadeGroup,
       terrainMat,
       houseLights,
+      marketTrain,
+      homestayLostMeshes,
+      mysteryClueMeshes,
     },
     mpClaimPlots,
     dispose: () => {
@@ -3531,123 +4044,101 @@ export function buildTitleCoverDiorama(
   const waterSurfaces: THREE.Mesh[] = [];
   const lanterns: Array<{ mesh: THREE.Object3D; baseY: number; speed: number; phase: number }> = [];
   const tungs: Array<{ mesh: THREE.Object3D; phase: number }> = [];
+  const floatingHouses: Array<{ mesh: THREE.Object3D; baseY: number; phase: number }> = [];
   const houseLights: THREE.PointLight[] = [];
 
   const groundHeightAt = () => 0;
 
-  // Sea of golden-violet volumetric mist clouds below mountain peaks
-  const mistMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.34, depthWrite: false });
-  for (let i = 0; i < 6; i++) {
-    const cloud = new THREE.Mesh(new THREE.CylinderGeometry(35 + i * 10, 42 + i * 10, 0.5, 24), mistMat);
-    cloud.position.set(0, -3.5 + i * 0.6, -12);
-    root.add(cloud);
-  }
+  // Vast shimmering deep-blue / turquoise Andaman Sea
+  const seaMat = new THREE.MeshStandardMaterial({
+    color: 0x0369a1,
+    roughness: 0.18,
+    metalness: 0.25,
+    transparent: true,
+    opacity: 0.94,
+  });
+  const seaPlane = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), seaMat);
+  seaPlane.rotation.x = -Math.PI / 2;
+  seaPlane.position.set(0, -1.6, -24);
+  root.add(seaPlane);
+  waterSurfaces.push(seaPlane);
 
-  // Grand Mountaintop Summit + Sunlit Lush Green Flanking Peaks + Twin Cascading Waterfalls + Rainbow + Golden Wat Doi
-  const rockMat = new THREE.MeshStandardMaterial({ map: textures.mountainRock, color: 0x3a8750, roughness: 0.86 });
-  const peakBrightMat = new THREE.MeshStandardMaterial({ map: textures.mountainRock, color: 0x4ea15e, roughness: 0.84 });
-  const peakDeepMat = new THREE.MeshStandardMaterial({ map: textures.mountainRock, color: 0x2d6a4f, roughness: 0.88 });
-  const mountainPeak = new THREE.Mesh(new THREE.ConeGeometry(24, 22, 9), peakBrightMat);
-  mountainPeak.position.set(8, 5, -24);
-  const leftPeak = new THREE.Mesh(new THREE.ConeGeometry(18, 17, 7), rockMat);
-  leftPeak.position.set(-18, 3, -30);
-  const rightPeak = new THREE.Mesh(new THREE.ConeGeometry(19, 18, 7), peakDeepMat);
-  rightPeak.position.set(32, 3.5, -28);
-  root.add(mountainPeak, leftPeak, rightPeak);
+  // Subtle turquoise shallows around sandy cove
+  const shallowMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.36, depthWrite: false });
+  const shallow = new THREE.Mesh(new THREE.CircleGeometry(22, 32), shallowMat);
+  shallow.rotation.x = -Math.PI / 2;
+  shallow.position.set(6, -1.52, -2);
+  root.add(shallow);
 
-  const wat = buildLannaTemple(textures);
-  wat.position.set(8, 12.2, -23);
-  wat.rotation.y = Math.PI * 0.12; // Naga stairs, Singha guardians, Yant banners & Golden Chedi face the viewer!
-  wat.scale.setScalar(0.95);
-  root.add(wat);
+  // Iconic Andaman Limestone Karst Cliffs (Koh Tapu inspired spire + flanking cliffs)
+  const tapu = buildLimestoneKarst(24, 5.2, textures);
+  tapu.position.set(-14, -2.0, -28);
+  const cliffMain = buildLimestoneKarst(22, 10.5, textures);
+  cliffMain.position.set(16, -2.0, -34);
+  const cliffRight = buildLimestoneKarst(16, 7.5, textures);
+  cliffRight.position.set(34, -2.0, -22);
+  const cliffLeft = buildLimestoneKarst(14, 6.8, textures);
+  cliffLeft.position.set(-34, -2.0, -20);
+  root.add(tapu, cliffMain, cliffRight, cliffLeft);
 
-  [-3, 19].forEach((wx) => {
-    const wf = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.8, 16),
-      new THREE.MeshBasicMaterial({ map: textures.waterfallFoam, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
-    );
-    wf.position.set(wx, 5.2, -17.5);
-    root.add(wf);
-    waterfalls.push(wf);
+  // Sandy beach foreground terrace where Hero + Pet Dog stand proudly
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.92 });
+  const beach = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 10.5, 2.2, 24), sandMat);
+  beach.position.set(6.2, -1.1, 5.2);
+  root.add(beach);
+
+  // Swaying Coconut Palms framing the Andaman beach
+  [
+    [0.8, -0.4, 3.8, 1.12, -0.25],
+    [12.2, -0.4, 2.6, 1.04, 0.28],
+    [-3.8, -0.9, 1.0, 0.96, -0.2],
+    [15.4, -0.8, -2.0, 1.2, 0.24],
+    [2.5, -0.8, -3.5, 0.88, 0.18],
+  ].forEach(([px, py, pz, sc, lean], i) => {
+    const palm = buildCoconutPalm(sc, lean);
+    palm.position.set(px, py, pz);
+    palm.rotation.y = i * 0.9;
+    root.add(palm);
+    tungs.push({ mesh: palm, phase: i * 0.85 });
   });
 
-  const rainbow = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 13),
-    new THREE.MeshBasicMaterial({ map: textures.rainbowArc, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-  );
-  rainbow.position.set(8, 10.2, -13);
-  root.add(rainbow);
+  // Gently bobbing Wooden Long-Tail Boat anchored near the shore
+  const boatGroup = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 });
+  const tealMat = new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.42 });
+  const boatHull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.52, 4.6), hullMat);
+  const boatStripe = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.16, 4.62), tealMat);
+  boatStripe.position.y = 0.18;
+  const prow = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.8, 6), hullMat);
+  prow.rotation.x = Math.PI * 0.34;
+  prow.position.set(0, 0.68, 2.5);
+  boatGroup.add(boatHull, boatStripe, prow);
+  [0xef4444, 0xfacc15, 0x22c55e, 0xec4899].forEach((rc, idx) => {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.04), new THREE.MeshBasicMaterial({ color: rc }));
+    rib.position.set(-0.14 + idx * 0.09, 0.96, 2.95);
+    boatGroup.add(rib);
+  });
+  boatGroup.position.set(-4.2, -1.25, -5.5);
+  boatGroup.rotation.y = 0.68;
+  root.add(boatGroup);
+  floatingHouses.push({ mesh: boatGroup, baseY: -1.25, phase: 0.4 });
 
-  // Foreground Terrace where Hero + Pet Dog stand proudly in right-center viewport
-  const terrace = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.8, 2, 16), new THREE.MeshStandardMaterial({ map: textures.cobblestone, roughness: 0.85 }));
-  terrace.position.set(6.2, -1, 5.2);
-  root.add(terrace);
-
-  // 42 Drifting Glowing Yi Peng Sky Lanterns + Floating Golden Embers
-  const lanMat = new THREE.MeshStandardMaterial({ map: textures.lanternGlow, emissive: 0xf59e0b, emissiveIntensity: 1.7 });
-  const count = isSoftwareGl ? 24 : 42;
-  for (let i = 0; i < count; i++) {
-    const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.82, 10), lanMat);
-    const bx = -22 + ((i * 11) % 48);
-    const bz = -32 + ((i * 7) % 36);
-    const by = 1 + (i % 7) * 3.2;
-    lan.position.set(bx, by, bz);
-    root.add(lan);
-    lanterns.push({ mesh: lan, baseY: by, speed: 0.8 + (i % 3) * 0.35, phase: i * 0.5 });
-  }
-
-  const emberCount = isSoftwareGl ? 36 : 90;
+  // Soft sea mist / sparkling spray motes
+  const emberCount = isSoftwareGl ? 32 : 80;
   const emberGeo = new THREE.BufferGeometry();
   const emberPos = new Float32Array(emberCount * 3);
   for (let i = 0; i < emberCount; i++) {
-    emberPos[i * 3] = -18 + ((i * 7.3) % 42);
-    emberPos[i * 3 + 1] = 0.5 + ((i * 3.7) % 16);
-    emberPos[i * 3 + 2] = -20 + ((i * 5.1) % 28);
+    emberPos[i * 3] = -24 + ((i * 7.3) % 52);
+    emberPos[i * 3 + 1] = -0.8 + ((i * 2.9) % 10);
+    emberPos[i * 3 + 2] = -26 + ((i * 5.1) % 34);
   }
   emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
   const emberPoints = new THREE.Points(
     emberGeo,
-    new THREE.PointsMaterial({ color: 0xfef08a, size: 0.26, transparent: true, opacity: 0.82, depthWrite: false }),
+    new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.24, transparent: true, opacity: 0.68, depthWrite: false }),
   );
   root.add(emberPoints);
 
-  // Lush Northern Forest, Sacred 7-Color Bodhi Tree, Banana & Bamboo Clusters framing the sides
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
-  const sacredCoverTree = buildSacredBodhiTree(trunkMat, textures);
-  sacredCoverTree.position.set(-2.5, -0.6, 1.5);
-  sacredCoverTree.scale.setScalar(0.85);
-  root.add(sacredCoverTree);
-
-  const coverBanana = buildBananaCluster();
-  coverBanana.position.set(13.2, -0.4, 2.2);
-  const coverBamboo = buildBambooGrove();
-  coverBamboo.position.set(-5.8, -0.5, 4.0);
-  root.add(coverBanana, coverBamboo);
-
-  for (let i = 0; i < 16; i++) {
-    const tree = buildCompositeTree(trunkMat, i % 2 === 0 ? 0x15803d : 0xf472b6, 1.35, i % 2 === 1 ? 0xfbcfe8 : undefined);
-    tree.position.set((i % 2 === 0 ? -1 : 1) * (12 + (i % 4) * 5), -1.5, -10 + (i % 5) * 4);
-    root.add(tree);
-  }
-
-  // Swaying Tung Banners & Sacred Yant Banners framing foreground terrace + sunbeams
-  [1.8, 10.6].forEach((tx, ti) => {
-    const tung = buildTungBanner(ti === 0 ? 0xdc2626 : 0xf59e0b);
-    tung.position.set(tx, -0.8, 4.2);
-    const yant = buildYantBanner(textures);
-    yant.position.set(tx + (ti === 0 ? 1.2 : -1.2), -0.6, 2.2);
-    if (ti === 1) yant.rotation.y = Math.PI;
-    root.add(tung, yant);
-    tungs.push({ mesh: tung, phase: ti * 1.1 }, { mesh: yant, phase: ti * 0.7 + 0.4 });
-  });
-  if (!isSoftwareGl) {
-    addSunbeamShafts(root, [
-      [2, 9, -6],
-      [11, 11, -10],
-    ]);
-  }
-
-  // Ensure origin unused warning clean
   void origin;
 
   return {
@@ -3663,6 +4154,7 @@ export function buildTitleCoverDiorama(
       waterSurfaces,
       lanterns,
       tungs,
+      floatingHouses,
       elephants: [],
       steamParticles: null,
       emberPoints,

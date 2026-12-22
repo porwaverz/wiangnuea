@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { getTrainStationStatus } from '../game/rules';
-import { PaymentMethod, WeatherType, ZoneId } from '../game/types';
+import { calculatePaymentTotal, getTrainStationStatus } from '../game/rules';
+import { PaymentHistoryEntry, PaymentMethod, WeatherType, ZoneId } from '../game/types';
 import { MAIN_TRAIN_HUBS, TRAIN_STATIONS, ZONES } from '../game/worldData';
 
 interface TrainStationModalProps {
@@ -11,6 +11,7 @@ interface TrainStationModalProps {
   bankBalance?: number;
   cardBalance?: number;
   cardActive?: boolean;
+  paymentHistory?: PaymentHistoryEntry[];
   onTravel: (targetZone: ZoneId, fareBaht: number, passengers: number, method: PaymentMethod) => void;
   onClose: () => void;
 }
@@ -23,6 +24,7 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
   bankBalance = 0,
   cardBalance = 0,
   cardActive = true,
+  paymentHistory = [],
   onTravel,
   onClose,
 }) => {
@@ -33,6 +35,7 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
   });
   const [passengers, setPassengers] = useState(1);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+  const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -45,6 +48,8 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
   const destStation = TRAIN_STATIONS[selectedDest];
   const destStatus = getTrainStationStatus(selectedDest, currentZone, gameMinutes, weather);
   const totalFare = destStation.fareBaht * passengers;
+  const pricing = calculatePaymentTotal(totalFare, paymentMethod);
+  const finalTotal = pricing.totalAmount;
 
   const balanceForMethod = useMemo(() => {
     if (paymentMethod === 'cash') return Math.round(baht);
@@ -52,7 +57,7 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
     return Math.round(bankBalance);
   }, [paymentMethod, baht, cardBalance, cardActive, bankBalance]);
 
-  const canPay = totalFare === 0 || balanceForMethod >= totalFare;
+  const canPay = finalTotal === 0 || balanceForMethod >= finalTotal;
   const canConfirm = destStatus.allowed && selectedDest !== currentZone && canPay;
 
   return (
@@ -62,17 +67,17 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
       style={{ backgroundColor: 'rgba(8, 12, 18, 0.78)' }}
     >
       <div
-        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto lanna-scroll rounded-3xl border-2 border-amber-400/90 shadow-2xl p-5 sm:p-6 space-y-4"
-        style={{ backgroundColor: '#1a120b', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto lanna-scroll rounded-3xl border-2 border-teal-400/90 shadow-2xl p-5 sm:p-6 space-y-4"
+        style={{ backgroundColor: '#0c1f2e', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-amber-500/35 pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-teal-500/35 pb-3">
           <div>
-            <h2 className="font-lanna-title text-2xl sm:text-3xl font-bold text-amber-300 leading-snug">
-              🚂 {originStation.stationNameTh}
+            <h2 className="font-lanna-title text-2xl sm:text-3xl font-bold text-teal-300 leading-snug">
+              🚇 {originStation.stationNameTh}
             </h2>
-            <p className="font-lanna-body text-xs sm:text-sm text-amber-100/85">
-              เลือกปลายทาง จำนวนผู้โดยสาร และวิธีชำระเงิน (เงินสด / บัตร / สแกนจ่าย QR)
+            <p className="font-lanna-body text-xs sm:text-sm text-sky-100/85">
+              BTS ลอยฟ้า (ฝั่งอันดามัน) ↔ MRT ใต้ดิน (ฝั่งอ่าวไทย) • เงินสด / บัตร / สแกนจ่าย
             </p>
           </div>
           <button
@@ -84,23 +89,23 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
           </button>
         </div>
 
-        {/* Clean 3-Hub Railway Diagram */}
-        <div className="rounded-2xl border border-amber-500/40 bg-stone-950/85 p-3.5">
+        {/* Clean BTS / MRT Regional Diagram */}
+        <div className="rounded-2xl border border-teal-500/40 bg-slate-950/85 p-3.5">
           <div className="flex items-center justify-between relative px-4 py-1.5">
-            <div className="absolute left-12 right-12 top-5 h-1.5 rounded-full bg-amber-500/55" />
+            <div className="absolute left-12 right-12 top-5 h-1.5 rounded-full bg-teal-500/55" />
             {MAIN_TRAIN_HUBS.map((hub) => {
               const isHere = hub.servedZones.includes(currentZone);
               return (
                 <div key={hub.hubId} className="relative z-10 flex flex-col items-center gap-1 text-center w-1/3">
                   <span
                     className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold text-white shadow ${
-                      isHere ? 'border-white scale-110' : 'border-amber-200'
+                      isHere ? 'border-white scale-110' : 'border-sky-200'
                     }`}
                     style={{ backgroundColor: hub.accentHex }}
                   >
-                    🚂
+                    🚇
                   </span>
-                  <span className={`font-lanna-ui text-xs font-bold leading-tight ${isHere ? 'text-amber-300' : 'text-amber-100'}`}>
+                  <span className={`font-lanna-ui text-xs font-bold leading-tight ${isHere ? 'text-teal-300' : 'text-sky-100'}`}>
                     {hub.stationNameTh}
                   </span>
                 </div>
@@ -181,24 +186,37 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
             <div className="font-lanna-ui text-xs font-bold text-amber-300">3. วิธีชำระเงิน</div>
             <div className="space-y-1.5">
               {[
-                { id: 'cash' as PaymentMethod, icon: '💵', label: 'เงินสด', bal: `฿${Math.round(baht).toLocaleString()}` },
-                { id: 'card' as PaymentMethod, icon: '💳', label: 'บัตรเดินทาง', bal: cardActive ? `฿${Math.round(cardBalance).toLocaleString()}` : 'ระงับอยู่' },
-                { id: 'scan' as PaymentMethod, icon: '📱', label: 'สแกนจ่าย QR', bal: `฿${Math.round(bankBalance).toLocaleString()}` },
+                { id: 'cash' as PaymentMethod, icon: '💵', label: 'เงินสด (ฟรีค่าธรรมเนียม)', bal: `฿${Math.round(baht).toLocaleString()}` },
+                { id: 'card' as PaymentMethod, icon: '💳', label: 'บัตรเดินทาง (+ค่าธรรมเนียม 2.5%)', bal: cardActive ? `฿${Math.round(cardBalance).toLocaleString()}` : 'ระงับอยู่' },
+                { id: 'scan' as PaymentMethod, icon: '📱', label: 'สแกนจ่าย QR (ฟรีค่าธรรมเนียม)', bal: `฿${Math.round(bankBalance).toLocaleString()}` },
               ].map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setPaymentMethod(m.id)}
-                  className={`w-full rounded-xl px-3 py-1.5 border flex items-center justify-between font-lanna-ui text-xs font-bold cursor-pointer ${
+                  className={`w-full rounded-xl px-3 py-1.5 border flex items-center justify-between gap-2 font-lanna-ui text-xs font-bold cursor-pointer ${
                     paymentMethod === m.id
                       ? 'border-emerald-400 bg-emerald-950/65 text-emerald-200'
                       : 'border-amber-700/45 bg-stone-900/80 text-amber-100 hover:border-amber-500'
                   }`}
                 >
-                  <span>{m.icon} {m.label}</span>
-                  <span className="tabular-nums">{m.bal}</span>
+                  <span className="truncate">{m.icon} {m.label}</span>
+                  <span className="tabular-nums shrink-0">{m.bal}</span>
                 </button>
               ))}
+            </div>
+            <div
+              data-testid="train-card-fee-banner"
+              className="rounded-xl border border-amber-400/55 bg-amber-950/55 px-3 py-1.5 text-[11px] font-lanna-ui text-amber-200 space-y-0.5"
+            >
+              <div>ยอดตั๋ว: ฿{pricing.baseAmount.toLocaleString()}</div>
+              <div>
+                ค่าธรรมเนียม{paymentMethod === 'card' ? 'บัตร (2.5% ปัดขึ้น)' : ''}:{' '}
+                <strong>฿{pricing.feeBaht.toLocaleString()}</strong>
+              </div>
+              <div className="border-t border-amber-500/35 pt-0.5 text-amber-300 font-bold">
+                ยอดสุทธิที่ต้องชำระ: ฿{pricing.totalAmount.toLocaleString()}
+              </div>
             </div>
           </div>
         </div>
@@ -231,9 +249,49 @@ export const TrainStationModal: React.FC<TrainStationModalProps> = ({
             : !canPay
             ? paymentMethod === 'card' && !cardActive
               ? 'บัตรถูกระงับ — กรุณาเปิดใช้ที่ธนาคารเวียงเหนือ'
-              : `ยอดเงินไม่พอสำหรับชำระ ฿${totalFare}`
-            : `🎫 ออกตั๋วไป ${ZONES[selectedDest].nameTh} (${passengers} คน • ฿${totalFare})`}
+              : `ยอดเงินไม่พอสำหรับชำระ ฿${finalTotal}${pricing.feeBaht > 0 ? ` (รวมค่าธรรมเนียม ฿${pricing.feeBaht})` : ''}`
+            : `🎫 ออกตั๋วไป ${ZONES[selectedDest].nameTh} (${passengers} คน • ฿${finalTotal}${pricing.feeBaht > 0 ? ` รวมค่าธรรมเนียม ฿${pricing.feeBaht}` : ''})`}
         </button>
+
+        {/* Collapsible Payment Receipt History */}
+        <div className="border-t border-amber-500/25 pt-2">
+          <button
+            type="button"
+            data-testid="train-history-toggle"
+            onClick={() => setShowHistory((v) => !v)}
+            className="w-full rounded-xl border border-amber-600/45 bg-stone-900/85 hover:bg-stone-800 px-3.5 py-2 font-lanna-ui text-xs font-bold text-amber-200 flex items-center justify-between cursor-pointer"
+          >
+            <span>🧾 ประวัติการชำระเงิน ({paymentHistory.length})</span>
+            <span>{showHistory ? 'ซ่อน ▲' : 'ดูรายการ ▼'}</span>
+          </button>
+          {showHistory && (
+            <div className="mt-2 max-h-40 overflow-y-auto lanna-scroll space-y-1.5 pr-1">
+              {paymentHistory.length === 0 ? (
+                <div className="rounded-xl bg-stone-950/70 p-3 text-center font-lanna-body text-xs text-stone-400">
+                  ยังไม่มีประวัติการชำระเงิน
+                </div>
+              ) : (
+                paymentHistory.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-xl border border-amber-700/35 bg-stone-950/80 px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-lanna-ui"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-amber-100 font-semibold truncate">{entry.labelTh}</div>
+                      <div className="text-stone-400">
+                        {entry.method === 'card' ? 'บัตร' : entry.method === 'scan' ? 'สแกน QR' : 'เงินสด'} • ยอดหลัก ฿
+                        {entry.baseAmount} + ค่าธรรมเนียม ฿{entry.feeBaht}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-bold text-emerald-300 tabular-nums">
+                      ฿{entry.totalAmount.toLocaleString()}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

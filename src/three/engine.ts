@@ -5,6 +5,7 @@ import {
   HeldItemVisual,
   HouseClaimInfo,
   OriginId,
+  RemoteAvatarAction,
   RemoteAvatarState,
   VehicleId,
   WardrobeSelection,
@@ -13,13 +14,19 @@ import {
 } from '../game/types';
 import { TRAIN_STATIONS, VEHICLES, ZONES } from '../game/worldData';
 import { computeGhostAlert, getTimePhase, selectBestInteractableTarget } from '../game/rules';
-import { buildHomestayVerandaStage, buildRideableBicycleMesh } from './interiorBuildings';
+import { buildAirportRunwayAndPlane, buildHomestayVerandaStage, buildRideableBicycleMesh } from './interiorBuildings';
 import {
   animateChubbyRig,
+  animateCrouchRig,
+  animateDanceRig,
+  animateJumpRig,
+  animatePickFlowerRig,
   animateSeatedRig,
+  animateStumbleRig,
   animateSwimmingRig,
   buildChubbyCharacter,
   buildPetDog,
+  buildSpeakingRingMesh,
   ChubbyRig,
   disposeObject3D,
   DogRig,
@@ -28,6 +35,7 @@ import {
 import { createThaiSignTexture } from './interiorBuildings';
 import { createProceduralTextures, ProceduralTextureSet } from './textures';
 import { lannaAudio } from '../audio/lannaSynth';
+import { southernVoice } from '../audio/southernVoice';
 import { getProcessedSignatureSync, loadProcessedSignature } from '../utils/signature';
 import { buildVehicleRig, VehicleRig } from './vehicleBuilder';
 import {
@@ -85,7 +93,10 @@ export class LannaThreeEngine {
   private swimSplashPoints: THREE.Points;
   private questArrowGroup: THREE.Group;
   private questBeaconGroup: THREE.Group;
+  private interactHighlightGroup: THREE.Group;
+  private stickyNearbyTarget: InteractableTarget | null = null;
   private questGuideTarget: { x: number; z: number } | null = null;
+  private fairRide: { kind: 'ferris' | 'carousel'; elapsed: number; duration: number; companionName: string } | null = null;
   private trainCabinGroup: THREE.Group | null = null;
   private trainSceneryGroup: THREE.Group | null = null;
   private trainRideActive = false;
@@ -107,10 +118,28 @@ export class LannaThreeEngine {
   private seatRotY = 0;
   private creatorStageGroup: THREE.Group | null = null;
   private creatorFoliage: THREE.Object3D[] = [];
+  private creatorPlane: THREE.Group | null = null;
+  private creatorBeacons: THREE.Mesh[] = [];
+  private skyPlane: THREE.Group;
+  private skyPlaneBeacons: THREE.Mesh[] = [];
   private houseClaims: Record<string, HouseClaimInfo> = {};
   private foundLostCamera = false;
   private caveHerbCollected = false;
   private driveControls = { forward: false, back: false, left: false, right: false };
+
+  // v10 Action & Physics State
+  private isDancing = false;
+  private isCrouchingToggle = false;
+  private jumpHeight = 0;
+  private jumpVelY = 0;
+  private pickFlowerAnim = 0;
+  private stumbleAnim = 0;
+  private lastCamManualMs = 0;
+  private localSpeaking = false;
+  private localSpeakingRing: THREE.Group;
+  private swimRippleGroup: THREE.Group;
+  private swimRippleOuter: THREE.Mesh;
+  private swimRippleInner: THREE.Mesh;
 
   private peerRigs = new Map<
     string,
@@ -123,6 +152,9 @@ export class LannaThreeEngine {
       name: string;
       dogName?: string;
       chatMsg?: string;
+      action?: RemoteAvatarAction;
+      isSpeaking?: boolean;
+      speakingRing: THREE.Group;
     }
   >();
 
@@ -293,6 +325,18 @@ export class LannaThreeEngine {
     this.celestialGroup.add(this.sunDisc, this.moonDisc, this.starPoints);
     this.scene.add(this.celestialGroup);
 
+    // Persistent lightweight 3D Lanna sky airplane (visible in live title cover & gameplay sky!)
+    const skyAirport = buildAirportRunwayAndPlane();
+    this.skyPlane = skyAirport.plane;
+    this.skyPlane.scale.setScalar(1.35);
+    // Keep only the aircraft's own wingtip beacons
+    this.skyPlaneBeacons = skyAirport.beacons.filter((b) => b.parent === this.skyPlane);
+    this.skyPlane.parent?.remove(this.skyPlane);
+    this.skyPlane.visible = true;
+    this.scene.add(this.skyPlane);
+    // Dispose unused tarmac strip from the probe group
+    disposeObject3D(skyAirport.group);
+
     // Rain particle pool
     const rainCount = this.isSoftwareGl ? 220 : 650;
     const rainGeo = new THREE.BufferGeometry();
@@ -309,6 +353,30 @@ export class LannaThreeEngine {
     );
     this.rainPoints.visible = false;
     this.scene.add(this.rainPoints);
+
+    // Animated concentric water ripple rings around player when swimming
+    this.swimRippleGroup = new THREE.Group();
+    const rippleMatOuter = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const rippleMatInner = new THREE.MeshBasicMaterial({
+      color: 0x67e8f9,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.swimRippleOuter = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.84, 24), rippleMatOuter);
+    this.swimRippleOuter.rotation.x = -Math.PI / 2;
+    this.swimRippleInner = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.48, 24), rippleMatInner);
+    this.swimRippleInner.rotation.x = -Math.PI / 2;
+    this.swimRippleGroup.add(this.swimRippleOuter, this.swimRippleInner);
+    this.swimRippleGroup.visible = false;
+    this.scene.add(this.swimRippleGroup);
 
     // Rain splash droplets bouncing near ground
     const splashCount = this.isSoftwareGl ? 70 : 180;
@@ -381,8 +449,34 @@ export class LannaThreeEngine {
     this.questBeaconGroup.visible = false;
     this.scene.add(this.questBeaconGroup);
 
-    // Hero + Loyal Pet Dog
+    // Persistent Yellow Highlight Frame for active nearby interactable (keeps prompt & focus crystal clear!)
+    this.interactHighlightGroup = new THREE.Group();
+    const hlRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.24, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false }),
+    );
+    hlRing.rotation.x = -Math.PI / 2;
+    hlRing.position.y = 0.08;
+    const hlOuter = new THREE.Mesh(
+      new THREE.RingGeometry(1.38, 1.5, 4),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false }),
+    );
+    hlOuter.rotation.x = -Math.PI / 2;
+    hlOuter.rotation.z = Math.PI / 4;
+    hlOuter.position.y = 0.1;
+    const hlDiamond = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+    );
+    hlDiamond.position.y = 2.65;
+    this.interactHighlightGroup.add(hlRing, hlOuter, hlDiamond);
+    this.interactHighlightGroup.visible = false;
+    this.scene.add(this.interactHighlightGroup);
+
+    // Hero + Loyal Pet Dog + WebRTC Speaking Wave Ring
     this.playerRig = buildChubbyCharacter(initialWardrobe, initialHeld, this.textures.contactShadow);
+    this.localSpeakingRing = buildSpeakingRingMesh();
+    this.playerRig.root.add(this.localSpeakingRing);
     this.dogRig = buildPetDog(this.textures.contactShadow);
     this.scene.add(this.playerRig.root, this.dogRig.root);
 
@@ -408,17 +502,24 @@ export class LannaThreeEngine {
     this.dogRig.root.rotation.y = -0.35;
     this.questArrowGroup.visible = false;
     this.questBeaconGroup.visible = false;
-    this.applyAtmosphere(17 * 60 + 45, 'clear'); // Dramatic sunset cover!
+    this.skyPlane.visible = true;
+    this.applyAtmosphere(17 * 60 + 25, 'clear'); // Crisp pastel sunset live cover!
   }
 
   public loadCreatorStage() {
     this.mode = 'creator';
     this.isSitting = false;
+    this.isDancing = false;
     this.callbacks.onSitChange?.(false);
     this.clearWorld();
     const veranda = buildHomestayVerandaStage(this.textures);
+    const airport = buildAirportRunwayAndPlane();
+    veranda.group.add(airport.group);
     this.creatorStageGroup = veranda.group;
     this.creatorFoliage = veranda.foliage;
+    this.creatorPlane = airport.plane;
+    this.creatorBeacons = airport.beacons;
+    this.skyPlane.visible = false;
     this.scene.add(this.creatorStageGroup);
 
     // Position Hero + Loyal Pet Dog right on the warm wooden Homestay veranda morning deck
@@ -430,6 +531,97 @@ export class LannaThreeEngine {
     this.questArrowGroup.visible = false;
     this.questBeaconGroup.visible = false;
     this.applyAtmosphere(8 * 60 + 20, 'clear'); // Crisp morning check-in glow!
+  }
+
+  public triggerJump() {
+    if (this.mode !== 'playing' || this.mountedVehicle || this.isSitting || this.fairRide) return;
+    if (this.jumpHeight <= 0.05) {
+      this.jumpVelY = 7.4;
+      this.isDancing = false;
+    }
+  }
+
+  public toggleCrouch(): boolean {
+    this.isCrouchingToggle = !this.isCrouchingToggle;
+    if (this.isCrouchingToggle) this.isDancing = false;
+    return this.isCrouchingToggle;
+  }
+
+  public toggleDance(): boolean {
+    if (this.mountedVehicle || this.isSitting || this.fairRide) return false;
+    this.isDancing = !this.isDancing;
+    if (this.isDancing) this.isCrouchingToggle = false;
+    return this.isDancing;
+  }
+
+  public triggerPickFlowerAnim() {
+    this.pickFlowerAnim = 0.55;
+    this.isDancing = false;
+  }
+
+  public setLocalSpeaking(speaking: boolean) {
+    this.localSpeaking = speaking;
+    this.localSpeakingRing.visible = speaking;
+  }
+
+  public getPlayerAction(): RemoteAvatarAction {
+    if (this.mountedVehicle) return 'drive';
+    if (this.isSitting) return 'sit';
+    if (this.isDancing) return 'dance';
+    if (this.jumpHeight > 0.1) return 'jump';
+    if (this.isCrouchingToggle || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) return 'crouch';
+    const moving =
+      this.keys.has('KeyW') ||
+      this.keys.has('KeyA') ||
+      this.keys.has('KeyS') ||
+      this.keys.has('KeyD') ||
+      this.keys.has('ArrowUp') ||
+      this.keys.has('ArrowDown') ||
+      this.keys.has('ArrowLeft') ||
+      this.keys.has('ArrowRight') ||
+      Math.hypot(this.joystickVec.x, this.joystickVec.y) > 0.08;
+    return moving ? 'walk' : 'idle';
+  }
+
+  /** Safely exit vehicle placing player beside the car door with zero stuck collision */
+  public exitVehicleSafely() {
+    if (!this.mountedVehicle) return;
+    const doorOffsetX = Math.cos(this.playerRotY) * 1.65;
+    const doorOffsetZ = -Math.sin(this.playerRotY) * 1.65;
+    const [safeX, safeZ] = this.resolveCollisions(
+      this.playerPos.x + doorOffsetX,
+      this.playerPos.z + doorOffsetZ,
+      0.52,
+    );
+    this.playerPos.x = safeX;
+    this.playerPos.z = safeZ;
+    this.playerPos.y = this.sampleWalkableHeight(safeX, safeZ);
+    this.mountedVehicle = false;
+    this.engineStarted = false;
+    this.driveControls = { forward: false, back: false, left: false, right: false };
+    lannaAudio.setEngineRunning(false, false, this.activeVehicleId);
+    if (this.vehicleRig) {
+      this.vehicleRig.root.visible = false;
+      this.syncVehicleLights();
+    }
+  }
+
+  public resetWorldState() {
+    this.isDancing = false;
+    this.isCrouchingToggle = false;
+    this.isSitting = false;
+    this.mountedVehicle = false;
+    this.engineStarted = false;
+    this.ridingBicycle = false;
+    this.jumpHeight = 0;
+    this.jumpVelY = 0;
+    this.pickFlowerAnim = 0;
+    this.stumbleAnim = 0;
+    this.fairRide = null;
+    this.driveControls = { forward: false, back: false, left: false, right: false };
+    if (this.bicycleMesh) this.bicycleMesh.visible = false;
+    if (this.vehicleRig) this.vehicleRig.root.visible = false;
+    lannaAudio.setEngineRunning(false, false, this.activeVehicleId);
   }
 
   public setPlayerName(name: string) {
@@ -529,11 +721,30 @@ export class LannaThreeEngine {
     }
   }
 
+  public setDiscoveryState(foundHomestayItems: string[], mysteryCluesFound: string[]) {
+    const hsSet = new Set(foundHomestayItems);
+    const mtSet = new Set(mysteryCluesFound);
+    const hsMap = this.world?.animatedProps.homestayLostMeshes;
+    if (hsMap) {
+      for (const [id, mesh] of Object.entries(hsMap)) {
+        mesh.visible = !hsSet.has(id);
+      }
+    }
+    const mtMap = this.world?.animatedProps.mysteryClueMeshes;
+    if (mtMap) {
+      for (const [id, mesh] of Object.entries(mtMap)) {
+        mesh.visible = !mtSet.has(id);
+      }
+    }
+  }
+
   public setQuestGuideTarget(target: { x: number; z: number } | null) {
     this.questGuideTarget = target;
     if (!target || this.mode !== 'playing') {
       this.questArrowGroup.visible = false;
       this.questBeaconGroup.visible = false;
+      this.interactHighlightGroup.visible = false;
+      this.stickyNearbyTarget = null;
     }
   }
 
@@ -678,6 +889,15 @@ export class LannaThreeEngine {
     this.callbacks.onSitChange?.(false);
   }
 
+  public startFairRide(kind: 'ferris' | 'carousel', companionName = 'เจ้าปุยฝ้าย', duration = 12) {
+    this.isSitting = false;
+    this.fairRide = { kind, elapsed: 0, duration, companionName };
+  }
+
+  public stopFairRide() {
+    this.fairRide = null;
+  }
+
   private clearWorld() {
     const shared = new Set<THREE.Texture>(Object.values(this.textures));
     this.cullableObjects = [];
@@ -696,6 +916,8 @@ export class LannaThreeEngine {
       disposeObject3D(this.creatorStageGroup, shared);
       this.creatorStageGroup = null;
       this.creatorFoliage = [];
+      this.creatorPlane = null;
+      this.creatorBeacons = [];
     }
   }
 
@@ -706,6 +928,9 @@ export class LannaThreeEngine {
     this.scene.remove(this.playerRig.root);
     disposeObject3D(this.playerRig.root, shared);
     this.playerRig = buildChubbyCharacter(wardrobe, held, this.textures.contactShadow);
+    this.localSpeakingRing = buildSpeakingRingMesh();
+    this.localSpeakingRing.visible = this.localSpeaking;
+    this.playerRig.root.add(this.localSpeakingRing);
     this.playerRig.root.position.copy(pos);
     this.playerRig.root.rotation.y = rot;
     this.scene.add(this.playerRig.root);
@@ -760,6 +985,9 @@ export class LannaThreeEngine {
       if (!entry) {
         const rig = buildChubbyCharacter(peer.wardrobe, peer.heldVisual, this.textures.contactShadow);
         rig.root.position.set(peer.x, peer.y, peer.z);
+        const speakingRing = buildSpeakingRingMesh();
+        speakingRing.visible = Boolean(peer.isSpeaking);
+        rig.root.add(speakingRing);
         const dog = buildPetDog(this.textures.contactShadow);
         const dogPos = new THREE.Vector3(peer.x + 1.3, peer.y, peer.z + 1.1);
         dog.root.position.copy(dogPos);
@@ -773,6 +1001,9 @@ export class LannaThreeEngine {
           name: peer.name,
           dogName: peer.dogName,
           chatMsg: peer.chatMsg,
+          action: peer.action,
+          isSpeaking: peer.isSpeaking,
+          speakingRing,
         };
         this.peerRigs.set(peer.id, entry);
       } else {
@@ -780,6 +1011,9 @@ export class LannaThreeEngine {
         entry.targetRotY = peer.rotY;
         entry.name = peer.name;
         entry.dogName = peer.dogName;
+        entry.action = peer.action;
+        entry.isSpeaking = peer.isSpeaking;
+        entry.speakingRing.visible = Boolean(peer.isSpeaking);
         entry.chatMsg = peer.chatExpiry && peer.chatExpiry > Date.now() ? peer.chatMsg : undefined;
         updateRigHeldItem(entry.rig, peer.heldVisual);
       }
@@ -819,8 +1053,8 @@ export class LannaThreeEngine {
       this.scene.background = _skyCol.clone();
     }
     const fogMult =
-      (weather === 'misty' ? 1.55 : weather === 'heavy_rain' ? 1.75 : 1.0) *
-      (1 + tp.nightBlend * 0.45);
+      (weather === 'misty' ? 1.05 : weather === 'heavy_rain' ? 1.25 : 0.68) *
+      (1 + tp.nightBlend * 0.22);
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(_skyCol);
       this.scene.fog.density = cfg.fogDensity * fogMult;
@@ -1179,6 +1413,12 @@ export class LannaThreeEngine {
         } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
           this.adjustZoom(2.0);
         } else if (e.code === 'KeyC') {
+          this.toggleCrouch();
+        } else if (e.code === 'Space') {
+          this.triggerJump();
+        } else if (e.code === 'KeyG') {
+          this.toggleDance();
+        } else if (e.code === 'KeyR') {
           this.resetCamera();
         }
       }
@@ -1213,6 +1453,7 @@ export class LannaThreeEngine {
           this.camYaw -= dx * 0.0075;
           // Full ultra-wide pitch from ground-level (0.12) to top-down bird's-eye (1.48)
           this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0065, 0.12, 1.48);
+          this.lastCamManualMs = performance.now();
         }
       }
       this.lastX = e.clientX;
@@ -1311,11 +1552,19 @@ export class LannaThreeEngine {
     if (this.currentZone === 'village' && Math.abs(x - 22) <= 6.1 && Math.abs(z + 6) <= 4.3) {
       return Math.max(base, this.world.groundHeightAt(22, -6) + 0.35);
     }
-    if (this.currentZone === 'waterfall' && Math.abs(x) <= 3.7) {
-      for (const bz of [10, 21]) {
-        if (Math.abs(z - bz) <= 1.7) {
-          return Math.max(base, this.world.groundHeightAt(0, bz) + 0.84);
+    if (this.currentZone === 'waterfall') {
+      if (Math.abs(x) <= 3.7) {
+        for (const bz of [10, 21]) {
+          if (Math.abs(z - bz) <= 1.7) {
+            return Math.max(base, this.world.groundHeightAt(0, bz) + 0.84);
+          }
         }
+      }
+      // Walkable 5-tier stone stairs on west bank up to upper waterfall viewpoint (-12.5, -5.5..-17.5)
+      if (Math.abs(x + 12.5) <= 3.1 && z <= -3.8 && z >= -19.2) {
+        const ti = THREE.MathUtils.clamp((-5.5 - z) / 3.0, 0, 4);
+        const stepTop = base + 0.62 + ti * 0.62;
+        return Math.max(base, stepTop);
       }
     }
     if (this.currentZone === 'homestay' && x >= 1.2 && x <= 6.8 && z >= -3.7 && z <= -0.3) {
@@ -1422,6 +1671,18 @@ export class LannaThreeEngine {
       this.creatorFoliage.forEach((f, idx) => {
         f.rotation.z = Math.sin(elapsed * 1.4 + idx * 1.1) * 0.04;
       });
+      // Animate looping Lanna passenger airplane & runway beacons clearly in open sky above veranda hill
+      if (this.creatorPlane) {
+        const cycle = (elapsed * 0.14 + 0.48) % 1;
+        const px = -4 + cycle * 22;
+        const climb = Math.sin(cycle * Math.PI) * 1.4;
+        this.creatorPlane.scale.setScalar(1.05);
+        this.creatorPlane.position.set(px, 4.9 + climb, -13);
+        this.creatorPlane.rotation.set(0.08, 0, Math.cos(cycle * Math.PI) * 0.14);
+      }
+      this.creatorBeacons.forEach((b, idx) => {
+        b.visible = Math.sin(elapsed * 5 + idx * 0.9) > -0.2;
+      });
       if (isLandscape) {
         this.camera.position.set(-1.55, 1.85, 7.6);
         this.camera.lookAt(-1.45, 0.95, 0.45);
@@ -1437,6 +1698,30 @@ export class LannaThreeEngine {
     }
 
     if (!this.world) return;
+
+    // Animate persistent 3D sky airplane looping over Wiang Nuea (visible in title & gameplay!)
+    this.skyPlane.visible = !this.trainRideActive;
+    if (this.skyPlane.visible) {
+      if (this.mode === 'title') {
+        const cycle = (elapsed * 0.11 + 0.35) % 1;
+        const px = -34 + cycle * 68;
+        const py = 12.2 + Math.sin(cycle * Math.PI) * 3.2;
+        this.skyPlane.position.set(px, py, -16);
+        this.skyPlane.rotation.set(0.08, 0, Math.cos(cycle * Math.PI) * 0.12);
+      } else {
+        const a = elapsed * 0.12;
+        const r = 44;
+        const sx = Math.cos(a) * r;
+        const sz = Math.sin(a) * r - 6;
+        const sy = 21.5 + Math.sin(elapsed * 0.45) * 1.8;
+        this.skyPlane.position.set(sx, sy, sz);
+        this.skyPlane.rotation.set(0.18, -a - Math.PI / 2, 0.04);
+      }
+      const blinkOn = Math.sin(elapsed * 6.5) > -0.15;
+      for (let i = 0; i < this.skyPlaneBeacons.length; i++) {
+        this.skyPlaneBeacons[i].visible = blinkOn;
+      }
+    }
 
     // Animate world props (waterfalls, water UV, tungs, sky lanterns, carousel, ferris wheel, elephants)
     this.textures.waterfallFoam.offset.y -= dt * 1.15;
@@ -1629,10 +1914,36 @@ export class LannaThreeEngine {
     }
 
     if (this.mode === 'title') {
-      // Smooth scenic camera pan framing Hero + Pet Dog on right & full Golden Chedi + Waterfalls above
-      const panX = Math.sin(elapsed * 0.25) * 1.4;
-      this.camera.position.set(2.8 + panX, 3.3 + Math.sin(elapsed * 0.35) * 0.35, 15.2);
-      this.camera.lookAt(4.4, 3.6, -6);
+      // Wide-angle live 3D camera panning across Andaman coastline with dynamic "ฝนแปดแดดสี่" sunlit-to-rainy sky!
+      const panX = Math.sin(elapsed * 0.22) * 3.8;
+      const panY = 5.4 + Math.sin(elapsed * 0.3) * 0.55;
+      this.camera.position.set(2.0 + panX, panY, 20.5);
+      this.camera.lookAt(1.6, 3.0, -8);
+
+      // Smooth 18s cycle between blazing Andaman sun and passing tropical rain shower
+      const cycle = (Math.sin(elapsed * 0.34) + 1) * 0.5; // 0 = sunny, 1 = rainy
+      const rainBlend = THREE.MathUtils.smoothstep(cycle, 0.62, 0.92);
+      const sunnySky = new THREE.Color(0x38bdf8);
+      const rainySky = new THREE.Color(0x334155);
+      const blendedSky = sunnySky.lerp(rainySky, rainBlend);
+      this.scene.background = blendedSky;
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.color.copy(blendedSky);
+        this.scene.fog.density = 0.0085 + rainBlend * 0.012;
+      }
+      this.sunLight.intensity = 1.15 - rainBlend * 0.65;
+      this.rainPoints.visible = rainBlend > 0.35;
+      if (this.rainPoints.visible) {
+        const rAttr = this.rainPoints.geometry.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < rAttr.count; i++) {
+          let ry = rAttr.getY(i) - dt * 18;
+          if (ry < -2) ry = 24;
+          rAttr.setY(i, ry);
+        }
+        rAttr.needsUpdate = true;
+        this.rainPoints.position.set(4, 0, 2);
+      }
+
       animateChubbyRig(this.playerRig, 0, 0, elapsed);
       this.dogRig.tail.rotation.z = Math.sin(elapsed * 9) * 0.35;
       return;
@@ -1685,7 +1996,19 @@ export class LannaThreeEngine {
       this.callbacks.onSwimChange(inWater);
     }
 
-    const isCrouching = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    // Update animated concentric water ripples around player while swimming
+    this.swimRippleGroup.visible = inWater && !this.mountedVehicle;
+    if (this.swimRippleGroup.visible) {
+      this.swimRippleGroup.position.set(this.playerPos.x, Math.max(0.06, this.playerPos.y + 0.08), this.playerPos.z);
+      const wave1 = (elapsed * 1.45) % 1;
+      const wave2 = (elapsed * 1.45 + 0.5) % 1;
+      this.swimRippleOuter.scale.setScalar(0.65 + wave1 * 1.65);
+      (this.swimRippleOuter.material as THREE.MeshBasicMaterial).opacity = (1 - wave1) * 0.72;
+      this.swimRippleInner.scale.setScalar(0.65 + wave2 * 1.65);
+      (this.swimRippleInner.material as THREE.MeshBasicMaterial).opacity = (1 - wave2) * 0.85;
+    }
+
+    const isCrouching = this.isCrouchingToggle || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const vDef = this.activeVehicleId ? VEHICLES.find((v) => v.id === this.activeVehicleId) : null;
     const speed = this.mountedVehicle
       ? (vDef?.maxSpeed ?? 12.5)
@@ -1713,18 +2036,27 @@ export class LannaThreeEngine {
           this.playerRotY += steer * turnRate * dt;
         }
         if (throttle !== 0) {
-          const vx = Math.sin(this.playerRotY) * speed * throttle;
-          const vz = Math.cos(this.playerRotY) * speed * throttle;
-          const [rx, rz] = this.resolveCollisions(this.playerPos.x + vx * dt, this.playerPos.z + vz * dt, 0.95);
+          const desiredX = this.playerPos.x + Math.sin(this.playerRotY) * speed * throttle * dt;
+          const desiredZ = this.playerPos.z + Math.cos(this.playerRotY) * speed * throttle * dt;
+          const [rx, rz] = this.resolveCollisions(desiredX, desiredZ, 0.95);
+          const blockedDist = Math.hypot(rx - desiredX, rz - desiredZ);
           this.playerPos.x = rx;
           this.playerPos.z = rz;
           actualSpeed = Math.abs(speed * throttle);
+
+          // Real spoken Southern Thai voice reactions for speeding & crashing (cooldown-guarded)
+          if (blockedDist > 0.08 && throttle > 0 && actualSpeed >= 10) {
+            southernVoice.speakCue('crash');
+          } else if (throttle > 0 && actualSpeed >= 13.8) {
+            southernVoice.speakCue('speeding');
+          }
         }
         lannaAudio.setEngineRunning(true, throttle !== 0, this.activeVehicleId);
       } else {
         lannaAudio.setEngineRunning(false, false, this.activeVehicleId);
       }
     } else if (Math.hypot(moveX, moveZ) > 0.05) {
+      this.isDancing = false;
       const len = Math.hypot(moveX, moveZ);
       const nx = moveX / len;
       const nz = moveZ / len;
@@ -1733,13 +2065,70 @@ export class LannaThreeEngine {
       const wx = nx * cosY + nz * sinY;
       const wz = -nx * sinY + nz * cosY;
 
-      const [rx, rz] = this.resolveCollisions(this.playerPos.x + wx * speed * dt, this.playerPos.z + wz * speed * dt, 0.52);
+      const desiredX = this.playerPos.x + wx * speed * dt;
+      const desiredZ = this.playerPos.z + wz * speed * dt;
+      const [rx, rz] = this.resolveCollisions(desiredX, desiredZ, 0.52);
+      const bumpedDist = Math.hypot(rx - desiredX, rz - desiredZ);
+      if (bumpedDist > 0.08 && actualSpeed === 0 && speed >= 7.0 && this.stumbleAnim <= 0) {
+        this.stumbleAnim = 0.42;
+      }
       this.playerPos.x = rx;
       this.playerPos.z = rz;
       const targetAngle = Math.atan2(wx, wz);
       const diff = ((targetAngle - this.playerRotY + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       this.playerRotY += diff * Math.min(1, dt * 12);
       actualSpeed = speed;
+    }
+
+    // Animate jump arc, flower-pick bend & stumble recovery
+    if (this.jumpHeight > 0 || this.jumpVelY !== 0) {
+      this.jumpHeight += this.jumpVelY * dt;
+      this.jumpVelY -= 19.5 * dt;
+      if (this.jumpHeight <= 0) {
+        this.jumpHeight = 0;
+        this.jumpVelY = 0;
+      }
+    }
+    if (this.pickFlowerAnim > 0) this.pickFlowerAnim = Math.max(0, this.pickFlowerAnim - dt);
+    if (this.stumbleAnim > 0) this.stumbleAnim = Math.max(0, this.stumbleAnim - dt);
+
+    // Animate Folding Umbrella Train Market (ตลาดร่มหุบ) passing train & non-trapping pushback
+    if (this.world.animatedProps.marketTrain) {
+      const mt = this.world.animatedProps.marketTrain;
+      const insideMarket = Math.abs(mt.z) < 16;
+      const targetSpd = insideMarket ? 2.6 : 6.0;
+      mt.speed = THREE.MathUtils.lerp(mt.speed, targetSpd, Math.min(1, dt * 3));
+      mt.z += mt.speed * dt;
+      if (mt.z > 32) mt.z = -32;
+      mt.group.position.z = mt.z;
+      const blink = Math.sin(elapsed * 9) > 0;
+      mt.warningLights.forEach((wl) => {
+        wl.visible = insideMarket || Math.abs(mt.z) < 22 ? blink : true;
+      });
+      // Gentle non-trapping side pushback if player stands directly on the passing train track
+      if (Math.abs(this.playerPos.x) < 1.55 && Math.abs(this.playerPos.z - (mt.z - 2.4)) < 6.4 && !this.fairRide) {
+        this.playerPos.x = this.playerPos.x >= 0 ? 2.6 : -2.6;
+        this.stumbleAnim = 0.45;
+      }
+    }
+
+    // Pulse speaking wave ring above local avatar when actively talking
+    if (this.localSpeakingRing.visible) {
+      const pulse = 1 + Math.sin(elapsed * 14) * 0.16;
+      this.localSpeakingRing.scale.set(pulse, 1, pulse);
+    }
+
+    // Auto-follow camera smoothly behind walk/drive direction after short idle from manual drag
+    if (
+      this.mode === 'playing' &&
+      !this.pointerDown &&
+      !this.fairRide &&
+      actualSpeed > 1.2 &&
+      performance.now() - this.lastCamManualMs > 1600
+    ) {
+      const desiredYaw = this.playerRotY + Math.PI;
+      const yawDiff = ((desiredYaw - this.camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      this.camYaw += yawDiff * Math.min(1, dt * (this.mountedVehicle ? 2.8 : 1.15));
     }
 
     const floorY = this.sampleWalkableHeight(this.playerPos.x, this.playerPos.z);
@@ -1802,7 +2191,7 @@ export class LannaThreeEngine {
       } else {
         if (this.vehicleRig) this.vehicleRig.root.visible = false;
         if (this.bicycleMesh) this.bicycleMesh.visible = false;
-        this.playerRig.root.position.copy(this.playerPos);
+        this.playerRig.root.position.set(this.playerPos.x, this.playerPos.y + this.jumpHeight, this.playerPos.z);
         this.playerRig.root.rotation.y = this.playerRotY;
         this.playerRig.root.rotation.z = 0;
         if (inWater) {
@@ -1822,7 +2211,19 @@ export class LannaThreeEngine {
           spAttr.needsUpdate = true;
         } else {
           this.swimSplashPoints.visible = false;
-          animateChubbyRig(this.playerRig, this.walkDist, actualSpeed, elapsed);
+          if (this.pickFlowerAnim > 0) {
+            animatePickFlowerRig(this.playerRig, 1 - this.pickFlowerAnim / 0.55);
+          } else if (this.stumbleAnim > 0) {
+            animateStumbleRig(this.playerRig, 1 - this.stumbleAnim / 0.45);
+          } else if (this.jumpHeight > 0.08) {
+            animateJumpRig(this.playerRig, this.jumpVelY);
+          } else if (this.isDancing) {
+            animateDanceRig(this.playerRig, elapsed);
+          } else if (isCrouching) {
+            animateCrouchRig(this.playerRig, this.walkDist, actualSpeed);
+          } else {
+            animateChubbyRig(this.playerRig, this.walkDist, actualSpeed, elapsed);
+          }
         }
       }
     }
@@ -1876,7 +2277,7 @@ export class LannaThreeEngine {
         this.questArrowGroup.visible = true;
         this.questArrowGroup.position.set(
           this.playerPos.x + Math.sin(ang) * 1.25,
-          this.playerPos.y + 2.35 + Math.sin(elapsed * 4) * 0.08,
+          this.playerPos.y + 2.75 + Math.sin(elapsed * 4) * 0.08,
           this.playerPos.z + Math.cos(ang) * 1.25,
         );
         this.questArrowGroup.rotation.y = ang;
@@ -1888,22 +2289,56 @@ export class LannaThreeEngine {
       this.questBeaconGroup.visible = false;
     }
 
-    // NPC idle breathing
-    this.world.npcRigs.forEach((n, idx) => {
+    // NPC idle breathing + gentle anti-overlap spacing (prevents stacking at market/plazas)
+    const npcList = this.world.npcRigs;
+    for (let idx = 0; idx < npcList.length; idx++) {
+      const n = npcList[idx];
+      let sepX = 0;
+      let sepZ = 0;
+      for (let j = 0; j < npcList.length; j++) {
+        if (idx === j) continue;
+        const other = npcList[j];
+        const odx = n.rig.root.position.x - other.rig.root.position.x;
+        const odz = n.rig.root.position.z - other.rig.root.position.z;
+        const od = Math.hypot(odx, odz);
+        if (od > 0.001 && od < 1.15) {
+          const push = (1.15 - od) * 0.5;
+          sepX += (odx / od) * push;
+          sepZ += (odz / od) * push;
+        }
+      }
+      if (sepX !== 0 || sepZ !== 0) {
+        n.rig.root.position.x += sepX * Math.min(1, dt * 4);
+        n.rig.root.position.z += sepZ * Math.min(1, dt * 4);
+      }
       animateChubbyRig(n.rig, 0, 0, elapsed + idx * 0.9);
-      const dx = this.playerPos.x - n.baseX;
-      const dz = this.playerPos.z - n.baseZ;
+      const dx = this.playerPos.x - n.rig.root.position.x;
+      const dz = this.playerPos.z - n.rig.root.position.z;
       if (Math.hypot(dx, dz) < 7) {
         n.rig.root.rotation.y = Math.atan2(dx, dz);
       }
-    });
+    }
 
     // Remote Multiplayer Peers + Peer Pet Dogs smoothing
     for (const entry of this.peerRigs.values()) {
       const dist = entry.rig.root.position.distanceTo(entry.targetPos);
       entry.rig.root.position.lerp(entry.targetPos, Math.min(1, dt * 10));
       entry.rig.root.rotation.y = entry.targetRotY;
-      animateChubbyRig(entry.rig, elapsed * 3, dist > 0.04 ? 5 : 0, elapsed);
+      if (entry.action === 'dance') {
+        animateDanceRig(entry.rig, elapsed);
+      } else if (entry.action === 'crouch') {
+        animateCrouchRig(entry.rig, elapsed * 3, dist > 0.04 ? 3 : 0);
+      } else if (entry.action === 'sit' || entry.action === 'drive') {
+        animateSeatedRig(entry.rig, elapsed);
+      } else if (entry.action === 'jump') {
+        animateJumpRig(entry.rig, 2);
+      } else {
+        animateChubbyRig(entry.rig, elapsed * 3, dist > 0.04 ? 5 : 0, elapsed);
+      }
+      if (entry.speakingRing.visible) {
+        const sp = 1 + Math.sin(elapsed * 14) * 0.16;
+        entry.speakingRing.scale.set(sp, 1, sp);
+      }
 
       const desiredPeerDogX = entry.rig.root.position.x + Math.cos(entry.targetRotY) * 1.2;
       const desiredPeerDogZ = entry.rig.root.position.z - Math.sin(entry.targetRotY) * 1.2 - 1.1;
@@ -1969,16 +2404,67 @@ export class LannaThreeEngine {
     this.hudSyncTimer += dt;
     if (this.hudSyncTimer >= 0.12) {
       this.hudSyncTimer = 0;
-      const nearest = selectBestInteractableTarget(
+      let nearest = selectBestInteractableTarget(
         this.playerPos.x,
         this.playerPos.y,
         this.playerPos.z,
         this.playerRotY,
         this.world.interactables,
       );
+      // Sticky hysteresis: once near a target, keep the yellow highlight & [E] prompt locked until player walks clear!
+      if (!nearest && this.stickyNearbyTarget) {
+        const st = this.stickyNearbyTarget;
+        const dist = Math.hypot(st.x - this.playerPos.x, st.z - this.playerPos.z);
+        const dy = Math.abs(this.playerPos.y - st.y);
+        const stickyRange = Math.min(st.radius, 3.6) * 1.45;
+        if (dist <= stickyRange && dy <= 2.4 && this.world.interactables.includes(st)) {
+          nearest = st;
+        }
+      }
+      this.stickyNearbyTarget = nearest;
+      if (nearest) {
+        this.interactHighlightGroup.visible = true;
+        this.interactHighlightGroup.position.set(nearest.x, nearest.y, nearest.z);
+        this.interactHighlightGroup.rotation.y = elapsed * 1.8;
+        const s = 1 + Math.sin(elapsed * 5) * 0.06;
+        this.interactHighlightGroup.scale.set(s, 1, s);
+      } else {
+        this.interactHighlightGroup.visible = false;
+      }
       this.dogNearInteract = nearest !== null;
       this.callbacks.onNearbyTargetChange(nearest);
       this.callbacks.onLabelsUpdate(this.computeProjectedLabels());
+    }
+
+    // Scenic Ferris Wheel / Carousel Ride with real seat-anchor transform binding for player & companion
+    if (this.fairRide) {
+      this.fairRide.elapsed += dt;
+      const t = this.fairRide.elapsed;
+      if (this.fairRide.kind === 'ferris') {
+        const angle = t * 0.55;
+        const sx = 14 + Math.cos(angle) * 5.2;
+        const sy = 9.0 + Math.sin(angle) * 5.2;
+        const sz = -24.2;
+        this.playerRig.root.position.set(sx, sy - 0.35, sz);
+        this.playerRig.root.rotation.y = Math.PI;
+        animateSeatedRig(this.playerRig, elapsed);
+        this.camera.position.set(14 + Math.cos(angle) * 7.8, sy + 1.4, -19.8);
+        this.camera.lookAt(sx, sy + 0.5, sz);
+      } else {
+        const angle = t * 0.85;
+        const sx = -14 + Math.cos(angle) * 2.8;
+        const sz = -24 + Math.sin(angle) * 2.8;
+        const bob = Math.sin(elapsed * 3.5) * 0.25;
+        this.playerRig.root.position.set(sx, 0.9 + bob, sz);
+        this.playerRig.root.rotation.y = -angle;
+        animateSeatedRig(this.playerRig, elapsed);
+        this.camera.position.set(-14 + Math.cos(angle) * 5.2, 3.0, -24 + Math.sin(angle) * 5.2);
+        this.camera.lookAt(sx, 1.5, sz);
+      }
+      if (this.fairRide.elapsed >= this.fairRide.duration) {
+        this.fairRide = null;
+        this.playerRig.root.position.copy(this.playerPos);
+      }
     }
 
     // Uncle Chai walking outside when knocked at night
@@ -2112,11 +2598,13 @@ export class LannaThreeEngine {
     this.endTrainCabinRide(false);
     const shared = new Set<THREE.Texture>(Object.values(this.textures));
     disposeObject3D(this.celestialGroup, shared);
+    disposeObject3D(this.skyPlane, shared);
     disposeObject3D(this.playerRig.root, shared);
     disposeObject3D(this.dogRig.root, shared);
     if (this.vehicleRig) disposeObject3D(this.vehicleRig.root, shared);
     disposeObject3D(this.questArrowGroup, shared);
     disposeObject3D(this.questBeaconGroup, shared);
+    disposeObject3D(this.interactHighlightGroup, shared);
     disposeObject3D(this.rainPoints, shared);
     disposeObject3D(this.splashPoints, shared);
     disposeObject3D(this.swimSplashPoints, shared);

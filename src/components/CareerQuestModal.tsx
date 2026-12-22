@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { LANNA_ZONE_ART } from '../game/artwork';
 import { CATALOG_BY_ID } from '../game/catalog';
 import { UI_LOCALE } from '../game/localization';
-import { getCareerDisplayLabel, getMissingQuestActivities, getMissingQuestItems } from '../game/rules';
+import {
+  getActiveCareerQuests,
+  getCareerDisplayLabel,
+  getMissingQuestActivities,
+  getMissingQuestItems,
+} from '../game/rules';
 import { MiniGameId, PlayerProgress } from '../game/types';
 import { CAREERS, LORE_ENTRIES, QUESTS, ZONES } from '../game/worldData';
 
@@ -21,9 +26,13 @@ export const CareerQuestModal: React.FC<CareerQuestModalProps> = ({
   onTrackQuest,
   onClose,
 }) => {
-  const [tab, setTab] = useState<'careers' | 'quests' | 'lore'>('careers');
+  const [tab, setTab] = useState<'careers' | 'quests' | 'lore'>('quests');
+  const [showAllQuests, setShowAllQuests] = useState(false);
   const t = UI_LOCALE.career;
   const careerDisplay = getCareerDisplayLabel(progress.activeCareerId);
+  const boundQuestData = getActiveCareerQuests(progress);
+  const boundQuests = boundQuestData.careerQuests;
+  const visibleQuests = showAllQuests ? QUESTS : boundQuests;
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4" style={{ backgroundColor: 'rgba(10, 6, 4, 0.90)' }}>
@@ -155,7 +164,34 @@ export const CareerQuestModal: React.FC<CareerQuestModalProps> = ({
 
           {tab === 'quests' && (
             <div className="space-y-3.5">
-              {QUESTS.map((q) => {
+              {/* Check-in Career Binding Summary & Discovery Counters */}
+              <div className="rounded-2xl border border-amber-400/50 bg-stone-950/80 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="space-y-1">
+                  <div className="font-lanna-ui text-xs sm:text-sm font-bold text-amber-200">
+                    🎯 ภารกิจประจำอาชีพที่เช็กอิน: {careerDisplay.labelTh} ({boundQuests.length} ภารกิจ)
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-[11px] font-lanna-ui">
+                    <span className="rounded-md bg-emerald-950/80 border border-emerald-500/45 px-2 py-0.5 text-emerald-200">
+                      🧳 ของหายโฮมสเตย์: {(progress.foundHomestayItems ?? []).length}/3 ชิ้น
+                    </span>
+                    <span className="rounded-md bg-indigo-950/80 border border-indigo-400/45 px-2 py-0.5 text-indigo-200">
+                      📜 เบาะแสปริศนาดอย: {(progress.mysteryCluesFound ?? []).length}/3 จุด
+                    </span>
+                    <span className="rounded-md bg-pink-950/80 border border-pink-400/45 px-2 py-0.5 text-pink-200">
+                      🌸 ดอกไม้ที่เก็บได้: {Object.values(progress.pickedFlowers ?? {}).reduce((s, n) => s + n, 0)} ดอก
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAllQuests((v) => !v)}
+                  className="shrink-0 rounded-xl border border-amber-500/55 bg-stone-900 hover:bg-stone-800 px-3 py-1.5 font-lanna-ui text-xs font-bold text-amber-200 cursor-pointer"
+                >
+                  {showAllQuests ? 'แสดงเฉพาะภารกิจอาชีพฉัน' : `ดูภารกิจทั้งหมด (${QUESTS.length})`}
+                </button>
+              </div>
+
+              {visibleQuests.map((q) => {
                 const done = progress.completedQuests.includes(q.id);
                 const missingIds = !done ? getMissingQuestItems(progress, q) : [];
                 const missingActs = !done ? getMissingQuestActivities(progress, q) : [];
@@ -171,9 +207,16 @@ export const CareerQuestModal: React.FC<CareerQuestModalProps> = ({
                         {done ? '✅ ' : '🕯️ '}
                         {q.titleTh}
                       </h3>
-                      <span className="rounded-lg bg-amber-800/80 px-3 py-1 font-lanna-ui text-base font-bold text-amber-100">
-                        รางวัล ฿{q.rewardBaht}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {done && (
+                          <span className="rounded-lg bg-emerald-500 px-2.5 py-0.5 font-lanna-ui text-xs font-bold text-stone-950">
+                            สำเร็จ
+                          </span>
+                        )}
+                        <span className="rounded-lg bg-amber-800/80 px-3 py-1 font-lanna-ui text-base font-bold text-amber-100">
+                          รางวัล ฿{q.rewardBaht}
+                        </span>
+                      </div>
                     </div>
                     <p className="font-lanna-body text-lg text-amber-100/90 mt-1">{q.descriptionTh}</p>
                     <div className="mt-2 flex flex-wrap gap-2">

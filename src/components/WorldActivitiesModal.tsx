@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { lannaAudio } from '../audio/lannaSynth';
 import { CATALOG_BY_ID } from '../game/catalog';
-import { HouseClaimInfo, PlayerProgress, VehicleId } from '../game/types';
-import { VEHICLES } from '../game/worldData';
+import { ConvenienceShelfZone, HouseClaimInfo, PlayerProgress, VehicleId } from '../game/types';
+import { CONVENIENCE_ZONES, VEHICLES } from '../game/worldData';
 import { ItemThumbnail } from './ItemThumbnail';
+
+import { createMarketCustomerOrder } from '../game/rules';
 
 export type WorldActivityMode =
   | null
@@ -11,7 +13,8 @@ export type WorldActivityMode =
   | { kind: 'dealership' }
   | { kind: 'claim_stall' }
   | { kind: 'claim_house'; houseId: string; floors: 1 | 2 }
-  | { kind: 'photo_spot' };
+  | { kind: 'photo_spot' }
+  | { kind: 'ride_fair'; rideKind: 'ferris' | 'carousel' };
 
 const CONVENIENCE_SHELF_IDS = [
   'conv_instant_cup',
@@ -28,11 +31,14 @@ interface WorldActivitiesModalProps {
   activity: WorldActivityMode;
   progress: PlayerProgress;
   houseClaims: Record<string, HouseClaimInfo>;
+  activeFairRide?: 'ferris' | 'carousel' | null;
   onBuyCart: (cart: Record<string, number>) => void;
   onBuyOrSelectVehicle: (vehicleId: VehicleId) => void;
   onSellOwnStallItem: (itemId: string) => void;
   onConfirmClaimHouse: (houseId: string) => void;
   onTakePhoto: () => void;
+  onStartFairRide?: (rideKind: 'ferris' | 'carousel', companionName: string) => void;
+  onExitFairRide?: () => void;
   onClose: () => void;
 }
 
@@ -40,17 +46,28 @@ export const WorldActivitiesModal: React.FC<WorldActivitiesModalProps> = ({
   activity,
   progress,
   houseClaims,
+  activeFairRide = null,
   onBuyCart,
   onBuyOrSelectVehicle,
   onSellOwnStallItem,
   onConfirmClaimHouse,
   onTakePhoto,
+  onStartFairRide,
+  onExitFairRide,
   onClose,
 }) => {
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [activeConvZone, setActiveConvZone] = useState<ConvenienceShelfZone>('dessert');
   const [photoDone, setPhotoDone] = useState(false);
+  const [stallDisplayIds, setStallDisplayIds] = useState<string[]>([]);
+  const [customerSeed, setCustomerSeed] = useState(1);
+  const [selectedCompanion, setSelectedCompanion] = useState('เจ้าปุยฝ้าย');
+  const [rideInvitedOnce, setRideInvitedOnce] = useState(false);
 
   if (!activity) return null;
+
+  const activeZoneMeta = CONVENIENCE_ZONES.find((z) => z.id === activeConvZone) ?? CONVENIENCE_ZONES[0];
+  const zoneItemIds = activeZoneMeta?.itemIds ?? CONVENIENCE_SHELF_IDS;
 
   const cartEntries = Object.entries(cart)
     .filter(([, qty]) => qty > 0)
@@ -92,8 +109,29 @@ export const WorldActivitiesModal: React.FC<WorldActivitiesModalProps> = ({
               </button>
             </div>
 
+            {/* 4 Distinct Physical Shelf Zone Tabs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="convenience-zone-tabs">
+              {CONVENIENCE_ZONES.map((zone) => {
+                const isActive = zone.id === activeConvZone;
+                return (
+                  <button
+                    key={zone.id}
+                    type="button"
+                    data-testid={`conv-zone-${zone.id}`}
+                    onClick={() => setActiveConvZone(zone.id)}
+                    className={`rounded-xl border-2 px-3 py-2 font-lanna-ui text-xs sm:text-sm font-bold cursor-pointer transition-transform active:scale-95 ${
+                      isActive ? 'text-stone-950 border-white shadow-lg' : 'border-stone-700 bg-stone-900 text-amber-100 hover:border-amber-400'
+                    }`}
+                    style={isActive ? { backgroundColor: zone.colorHex } : undefined}
+                  >
+                    {zone.icon} {zone.shortLabelTh}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CONVENIENCE_SHELF_IDS.map((id) => {
+              {zoneItemIds.map((id) => {
                 const item = CATALOG_BY_ID[id];
                 if (!item) return null;
                 const qty = cart[id] ?? 0;
@@ -251,61 +289,139 @@ export const WorldActivitiesModal: React.FC<WorldActivitiesModalProps> = ({
           </div>
         )}
 
-        {/* 3. Own Morning Market Empty Stall (Sell Inventory) */}
-        {activity.kind === 'claim_stall' && (
-          <div className="space-y-4">
-            <div className="flex items-start justify-between gap-3 border-b border-amber-500/40 pb-3">
-              <div>
-                <h2 className="font-lanna-title text-2xl sm:text-3xl font-bold text-amber-300">
-                  🧺 แผงขายของกาดเช้า (ขายสินค้าจากกระเป๋าคุณ)
-                </h2>
-                <p className="font-lanna-body text-base text-amber-100/90">
-                  นำอาหาร ของฝาก หรือสมุนไพรที่มีอยู่ในกระเป๋ามาวางขายรับกำไร 145% จากลูกค้ากาดเช้าได้เลย!
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="world-activity-close"
-                onClick={onClose}
-                className="rounded-xl border border-amber-400 bg-stone-900 px-4 py-1.5 font-lanna-ui text-base font-bold text-amber-100"
-              >
-                ✕ ปิด
-              </button>
-            </div>
+        {/* 3. Interactive Own Morning Market Stall (Place Goods -> NPC Customer Browses -> Hand Over to Earn!) */}
+        {activity.kind === 'claim_stall' && (() => {
+          const validDisplay = stallDisplayIds.filter((id) => (progress.inventory[id] ?? 0) > 0);
+          const customerOrder = createMarketCustomerOrder(validDisplay, customerSeed);
+          const orderedItem = customerOrder ? CATALOG_BY_ID[customerOrder.itemId] : null;
+          const baseSalePrice = orderedItem ? Math.max(25, Math.round(orderedItem.price * 1.45)) : 0;
 
-            {sellableItems.length === 0 ? (
-              <div className="py-10 text-center font-lanna-body text-xl text-amber-200/80">
-                กระเป๋าของคุณยังไม่มีสินค้าที่นำมาขายได้ ลองทำอาหาร ทอผ้า หรือเก็บสมุนไพรก่อนนะ!
+          const toggleDisplayItem = (itemId: string) => {
+            setStallDisplayIds((prev) => {
+              if (prev.includes(itemId)) return prev.filter((x) => x !== itemId);
+              if (prev.length >= 4) return prev;
+              lannaAudio.playSfx('pickup');
+              return [...prev, itemId];
+            });
+          };
+
+          return (
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-amber-500/40 pb-3">
+                <div>
+                  <h2 className="font-lanna-title text-2xl sm:text-3xl font-bold text-amber-300">
+                    🧺 แผงขายของกาดเช้า (ตั้งแผง & รอลูกค้ามาเลือกซื้อ)
+                  </h2>
+                  <p className="font-lanna-body text-sm sm:text-base text-amber-100/90">
+                    1) กดเลือกสินค้าสูงสุด 4 ชิ้นวางบนแผง • 2) รอลูกค้า NPC เดินมาสั่งซื้อ • 3) กดยื่นของให้ลูกค้าเพื่อรับเงินจริง!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="world-activity-close"
+                  onClick={onClose}
+                  className="rounded-xl border border-amber-400 bg-stone-900 px-4 py-1.5 font-lanna-ui text-base font-bold text-amber-100 cursor-pointer"
+                >
+                  ✕ ปิด
+                </button>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {sellableItems.map(({ item, qty }) => {
-                  const salePrice = Math.max(25, Math.round(item.price * 1.45));
-                  return (
-                    <div key={item.id} className="rounded-2xl border-2 border-amber-600/50 bg-stone-900 p-3.5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <ItemThumbnail item={item} size="sm" />
-                        <div className="min-w-0">
-                          <div className="font-lanna-ui text-base font-bold text-amber-200 truncate">
-                            {item.nameTh} (x{qty})
-                          </div>
-                          <div className="font-lanna-ui text-sm text-emerald-300">ราคาขายกาดเช้า: +฿{salePrice}</div>
+
+              {/* Stall Display Shelf & Live NPC Customer */}
+              <div className="rounded-2xl border-2 border-amber-400/75 bg-stone-950/90 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="font-lanna-ornate text-lg font-bold text-amber-300">
+                    🏪 หน้าแผงของคุณ ({validDisplay.length}/4 ช่อง)
+                  </div>
+                  {validDisplay.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCustomerSeed((s) => s + 1)}
+                      className="rounded-lg border border-amber-500/60 bg-stone-900 hover:bg-stone-800 px-3 py-1 font-lanna-ui text-xs font-bold text-amber-200 cursor-pointer"
+                    >
+                      🔄 เรียกลูกค้าคนถัดไป
+                    </button>
+                  )}
+                </div>
+
+                {customerOrder && orderedItem ? (
+                  <div
+                    data-testid="market-customer-order"
+                    className="rounded-xl border-2 border-emerald-400/80 bg-emerald-950/45 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-3xl shrink-0">🧑‍🌾</span>
+                      <div className="min-w-0">
+                        <div className="font-lanna-ui text-sm sm:text-base font-bold text-emerald-200">
+                          {customerOrder.customerNameTh} เดินมาดูแผงของคุณ:
+                        </div>
+                        <div className="font-lanna-body text-xs sm:text-sm text-amber-100">
+                          &ldquo;ขอรับ <strong>{orderedItem.nameTh}</strong> 1 ชิ้นเจ้า!{customerOrder.tipBaht > 0 ? ` (ให้ทิปเพิ่ม +฿${customerOrder.tipBaht})` : ''}&rdquo;
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onSellOwnStallItem(item.id)}
-                        className="shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 font-lanna-ui text-sm sm:text-base font-bold text-stone-950"
-                      >
-                        ขายเลย +฿{salePrice}
-                      </button>
                     </div>
-                  );
-                })}
+                    <button
+                      type="button"
+                      data-testid="market-serve-customer-btn"
+                      onClick={() => {
+                        onSellOwnStallItem(orderedItem.id);
+                        setCustomerSeed((s) => s + 1);
+                      }}
+                      className="shrink-0 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 font-lanna-ui text-sm font-bold text-stone-950 shadow cursor-pointer"
+                    >
+                      🤝 ยื่นขายให้ลูกค้า (+฿{baseSalePrice})
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-amber-500/45 bg-stone-900/70 py-4 text-center font-lanna-body text-sm text-amber-200/85">
+                    ยังไม่มีสินค้าวางบนแผง — กดเลือกสินค้าด้านล่างเพื่อวางโชว์เรียกลูกค้ากาดเช้าได้เลย!
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        )}
+
+              {sellableItems.length === 0 ? (
+                <div className="py-6 text-center font-lanna-body text-lg text-amber-200/80">
+                  กระเป๋าของคุณยังไม่มีสินค้าที่นำมาขายได้ ลองทำอาหาร ทอผ้า หรือเก็บสมุนไพรก่อนนะ!
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {sellableItems.map(({ item, qty }) => {
+                    const placed = validDisplay.includes(item.id);
+                    const salePrice = Math.max(25, Math.round(item.price * 1.45));
+                    return (
+                      <div
+                        key={item.id}
+                        className={`rounded-2xl border-2 p-3.5 flex items-center justify-between gap-3 ${
+                          placed ? 'border-emerald-400 bg-emerald-950/35' : 'border-amber-600/50 bg-stone-900'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <ItemThumbnail item={item} size="sm" />
+                          <div className="min-w-0">
+                            <div className="font-lanna-ui text-base font-bold text-amber-200 truncate">
+                              {item.nameTh} (x{qty})
+                            </div>
+                            <div className="font-lanna-ui text-xs text-emerald-300">ตั้งราคาขายกาดเช้า: ฿{salePrice}</div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleDisplayItem(item.id)}
+                          className={`shrink-0 rounded-xl px-4 py-2 font-lanna-ui text-xs sm:text-sm font-bold cursor-pointer ${
+                            placed
+                              ? 'bg-emerald-500 text-stone-950'
+                              : 'bg-amber-500 hover:bg-amber-400 text-stone-950'
+                          }`}
+                        >
+                          {placed ? '✓ วางบนแผงแล้ว' : '📦 วางบนแผง'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* 4. Claim Online House (1 or 2 stories with owner signboard) */}
         {activity.kind === 'claim_house' && (
@@ -383,6 +499,86 @@ export const WorldActivitiesModal: React.FC<WorldActivitiesModalProps> = ({
                   ✓ เก็บโปสการ์ดที่ระลึก & ปิด
                 </button>
               )}
+            </div>
+          </div>
+        )}
+        {/* 6. Ferris Wheel & Carousel Ride: Solo / Invite Companion / Dismount */}
+        {activity.kind === 'ride_fair' && (
+          <div className="space-y-4 text-center">
+            <h2 className="font-lanna-title text-2xl sm:text-3xl font-bold text-amber-300">
+              {activity.rideKind === 'ferris' ? '🎡 ชิงช้าสวรรค์ชมเมืองเวียงเหนือ' : '🎠 ม้าหมุนแสงไฟเวียงเหนือ'}
+            </h2>
+            <p className="font-lanna-body text-sm sm:text-base text-amber-100/90">
+              เลือกขึ้นเล่นคนเดียว ชวนเพื่อนร่วมทางขึ้นไปด้วย หรือลงจากเครื่องเล่นได้ทุกเมื่อ
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+              {[progress.dogName || 'เจ้าปุยฝ้าย', 'น้องเอื้อย (นักร้อง)', 'โฆษกหนุ่มงานตลาด', 'เพื่อนออนไลน์ในห้อง'].map((name) => {
+                const active = selectedCompanion === name;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={Boolean(activeFairRide) || rideInvitedOnce}
+                    onClick={() => setSelectedCompanion(name)}
+                    className={`rounded-xl border-2 p-2.5 font-lanna-ui text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? 'border-emerald-400 bg-emerald-950/65 text-emerald-100'
+                        : 'border-amber-700/55 bg-stone-900 text-amber-100 hover:border-amber-400'
+                    }`}
+                  >
+                    {active ? '✅ ' : '🤝 '}
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                data-testid="start-fair-ride-solo-btn"
+                disabled={Boolean(activeFairRide)}
+                onClick={() => {
+                  onStartFairRide?.(activity.rideKind, 'คนเดียว');
+                  onClose();
+                }}
+                className="rounded-2xl bg-sky-400 hover:bg-sky-300 disabled:opacity-45 px-5 py-3 font-lanna-ui text-sm sm:text-base font-bold text-stone-950 shadow-lg cursor-pointer"
+              >
+                ขึ้นเล่นคนเดียว
+              </button>
+              <button
+                type="button"
+                data-testid="start-fair-ride-btn"
+                disabled={Boolean(activeFairRide) || rideInvitedOnce}
+                onClick={() => {
+                  setRideInvitedOnce(true);
+                  onStartFairRide?.(activity.rideKind, selectedCompanion);
+                  onClose();
+                }}
+                className="rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-110 disabled:opacity-45 px-6 py-3 font-lanna-ui text-sm sm:text-base font-bold text-stone-950 shadow-lg cursor-pointer"
+              >
+                ชวนเพื่อนร่วมทางขึ้นเล่นด้วย
+              </button>
+              {activeFairRide && (
+                <button
+                  type="button"
+                  data-testid="exit-fair-ride-btn"
+                  onClick={() => {
+                    setRideInvitedOnce(false);
+                    onExitFairRide?.();
+                    onClose();
+                  }}
+                  className="rounded-2xl bg-rose-600 hover:bg-rose-500 px-6 py-3 font-lanna-ui text-sm sm:text-base font-bold text-white shadow-lg cursor-pointer"
+                >
+                  ลงจากเครื่องเล่น
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-2xl border border-amber-500/70 bg-stone-900 px-5 py-3 font-lanna-ui text-sm font-bold text-amber-100 cursor-pointer"
+              >
+                ยกเลิก
+              </button>
             </div>
           </div>
         )}

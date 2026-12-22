@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { lannaAudio } from './audio/lannaSynth';
+import { southernVoice } from './audio/southernVoice';
 import { BankModal } from './components/BankModal';
 import { BikeBoatRentalModal } from './components/BikeBoatRentalModal';
 import { CareerQuestModal } from './components/CareerQuestModal';
 import { CatalogShopModal } from './components/CatalogShopModal';
 import { CharacterCreatorScreen } from './components/CharacterCreatorScreen';
 import { FriendsVoiceModal } from './components/FriendsVoiceModal';
+import { GlobeOnlineModal } from './components/GlobeOnlineModal';
 import { HistoricShopModal, HistoricShopMode } from './components/HistoricShopModal';
+import { HowToPlayModal } from './components/HowToPlayModal';
 import { HudOverlay } from './components/HudOverlay';
 import { MiniGamesModal } from './components/MiniGamesModal';
 import { MultiplayerModal } from './components/MultiplayerModal';
@@ -14,6 +17,7 @@ import { MusicPlayerModal } from './components/MusicPlayerModal';
 import { NpcDialogueModal } from './components/NpcDialogueModal';
 import { PassportModal } from './components/PassportModal';
 import { PhotoPreviewModal } from './components/PhotoPreviewModal';
+import { QuickActionItem, QuickActionSheet } from './components/QuickActionSheet';
 import { SiamsieModal } from './components/SiamsieModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TrainStationModal } from './components/TrainStationModal';
@@ -31,24 +35,32 @@ import {
   buyVehicle,
   canEnableVoiceChat,
   changeCareerViaRecruiter,
+  collectHomestayLostItem,
   completeQuestById,
   consumeFoodItem,
   createDefaultBikeRentalState,
   createInitialProgress,
   createNewLifeProgress,
+  discoverMysteryClue,
   exportSaveCode,
   getActiveQuestGuide,
+  getClosingSoonWarnings,
   getMatchedScenicPhotoQuests,
+  getPassportGateStatus,
+  getPassportRequirementNote,
   getWeatherNotificationTh,
   giveGiftToNpc,
   importSaveCode,
   isDealershipOpen,
+  isObservatoryOpen,
   isZoneAccessible,
   MAX_LEVEL,
+  pickFlower,
   processPayment,
   recordActivityCompletion,
   sellOwnStallItem,
   toggleTrophyOnShelf,
+  tradeFlowersForReward,
   transferBankFunds,
   triggerNpcAnger,
 } from './game/rules';
@@ -56,6 +68,7 @@ import {
   BikeRentalState,
   FriendEntry,
   HouseClaimInfo,
+  MicState,
   MiniGameId,
   NpcDef,
   OriginId,
@@ -68,7 +81,8 @@ import {
   WeatherType,
   ZoneId,
 } from './game/types';
-import { NPCS, ORIGINS, PASSPORT_LANDMARKS, STALLS, TRAIN_STATIONS, VEHICLES, ZONES } from './game/worldData';
+import { DEFAULT_SHARED_ROOM, NPCS, ORIGINS, PASSPORT_LANDMARKS, STALLS, TRAIN_STATIONS, VEHICLES, ZONES } from './game/worldData';
+import { voiceRtc } from './multiplayer/voiceRtc';
 import { ChatLine, mpClient } from './multiplayer/wsClient';
 import { LannaThreeEngine, ProjectedLabel } from './three/engine';
 import { InteractableTarget } from './three/zoneBuilders';
@@ -90,6 +104,8 @@ type ActiveModal =
   | 'bike_rental'
   | 'passport'
   | 'bank'
+  | 'globe'
+  | 'how_to_play'
   | 'pause';
 
 function loadSavedProgress(): PlayerProgress {
@@ -133,6 +149,11 @@ function loadSavedProgress(): PlayerProgress {
           cardBalance: parsed.cardBalance ?? base.cardBalance ?? 400,
           cardActive: parsed.cardActive ?? true,
           graphicsQuality: parsed.graphicsQuality ?? 'high',
+          checkinCareerId: parsed.checkinCareerId ?? parsed.activeCareerId ?? base.checkinCareerId,
+          pickedFlowers: parsed.pickedFlowers ?? {},
+          foundHomestayItems: Array.isArray(parsed.foundHomestayItems) ? parsed.foundHomestayItems : [],
+          mysteryCluesFound: Array.isArray(parsed.mysteryCluesFound) ? parsed.mysteryCluesFound : [],
+          paymentHistory: Array.isArray(parsed.paymentHistory) ? parsed.paymentHistory : [],
         };
       }
     }
@@ -167,18 +188,50 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [weatherBanner, setWeatherBanner] = useState<string | null>(null);
   const [micEnabled, setMicEnabled] = useState(false);
+  const [micState, setMicState] = useState<MicState>('off');
+  const [micSpeaking, setMicSpeaking] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [micGuideTh, setMicGuideTh] = useState<string | null>(null);
+  const [globeInitialTab, setGlobeInitialTab] = useState<'players' | 'chat'>('players');
+  const [activeFairRide, setActiveFairRide] = useState<'ferris' | 'carousel' | null>(null);
+  const [quickSheet, setQuickSheet] = useState<{ titleTh: string; subtitleTh?: string; actions: QuickActionItem[] } | null>(null);
   const [capturedPhoto, setCapturedPhoto] = useState<{ dataUrl: string; captionTh: string } | null>(null);
   const [trainRideTarget, setTrainRideTarget] = useState<ZoneId | null>(null);
   const [musicMuted, setMusicMuted] = useState(false);
   const [exportCode, setExportCode] = useState('');
   const [importCodeInput, setImportCodeInput] = useState('');
   const [newLifeStep, setNewLifeStep] = useState<0 | 1 | 2>(0);
-  const [keepPrestige, setKeepPrestige] = useState(true);
+  const [keepPrestige, setKeepPrestige] = useState(false);
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState(false);
+  const welcomeTimerRef = useRef<number | null>(null);
+  const [voiceCaption, setVoiceCaption] = useState<string | null>(null);
+  const voiceCaptionTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    southernVoice.onCaption = (caption) => {
+      setVoiceCaption(caption);
+      if (voiceCaptionTimerRef.current) window.clearTimeout(voiceCaptionTimerRef.current);
+      if (caption) {
+        voiceCaptionTimerRef.current = window.setTimeout(() => {
+          setVoiceCaption(null);
+        }, 3800);
+      }
+    };
+    return () => {
+      southernVoice.onCaption = null;
+      if (voiceCaptionTimerRef.current) window.clearTimeout(voiceCaptionTimerRef.current);
+    };
+  }, []);
 
   const [localHouseClaims, setLocalHouseClaims] = useState<Record<string, HouseClaimInfo>>({});
   const [mpRoomCode, setMpRoomCode] = useState<string | null>(null);
   const [mpPeersCount, setMpPeersCount] = useState(0);
   const [mpChatLog, setMpChatLog] = useState<ChatLine[]>([]);
+  const micStateRef = useRef<MicState>('off');
+  micStateRef.current = micState;
+  const micSpeakingRef = useRef(false);
+  micSpeakingRef.current = micSpeaking;
 
   // Refs for stable callbacks inside engine & timers
   const progressRef = useRef(progress);
@@ -195,7 +248,7 @@ export default function App() {
   const swimRef = useRef(isSwimming);
   swimRef.current = isSwimming;
   const hasSubModalRef = useRef(false);
-  hasSubModalRef.current = Boolean(worldActivity || historicShop || dialogueNpc || dialogueStall || activeMiniGame);
+  hasSubModalRef.current = Boolean(worldActivity || historicShop || dialogueNpc || dialogueStall || activeMiniGame || quickSheet);
   const houseClaimsRef = useRef<Record<string, HouseClaimInfo>>({});
 
   const showToast = useCallback((msg: string) => {
@@ -327,6 +380,7 @@ export default function App() {
       progress.foundLostCamera,
       (progress.inventory.herb_cave_lotus ?? 0) > 0 || progress.completedQuests.includes('q_mountain_herbs'),
     );
+    eng.setDiscoveryState?.(progress.foundHomestayItems ?? [], progress.mysteryCluesFound ?? []);
   }, [
     progress.playerName,
     progress.dogName,
@@ -336,6 +390,8 @@ export default function App() {
     progress.foundLostCamera,
     progress.inventory.herb_cave_lotus,
     progress.completedQuests,
+    progress.foundHomestayItems,
+    progress.mysteryCluesFound,
     mountedVehicle,
   ]);
 
@@ -419,6 +475,8 @@ export default function App() {
         target.kind === 'bike_rental' ||
         target.kind === 'sia_chai_door' ||
         target.kind === 'bank' ||
+        target.kind === 'ride_ferris' ||
+        target.kind === 'ride_carousel' ||
         target.kind.startsWith('workstation_')
       ) {
         setActiveModal(null);
@@ -443,8 +501,39 @@ export default function App() {
         );
         return;
       }
+      if (target.kind === 'pick_flower') {
+        const res = pickFlower(p, target.refId || 'fl_cosmos');
+        if (res.ok) {
+          lannaAudio.playSfx('pickup');
+          engineRef.current?.triggerPickFlowerAnim?.();
+          engineRef.current?.setHeldVisual('flowers');
+          setProgress(res.next);
+        }
+        showToast(res.messageTh);
+        return;
+      }
+      if (target.kind === 'homestay_lost_item') {
+        const res = collectHomestayLostItem(p, target.refId || 'lost_key_brass');
+        if (res.ok) {
+          lannaAudio.playSfx('chime');
+          setProgress(res.next);
+          engineRef.current?.setDiscoveryState?.(res.next.foundHomestayItems ?? [], res.next.mysteryCluesFound ?? []);
+        }
+        showToast(res.messageTh);
+        return;
+      }
+      if (target.kind === 'mystery_clue') {
+        const res = discoverMysteryClue(p, target.refId || 'clue_stone_seal');
+        if (res.ok) {
+          lannaAudio.playSfx('chime');
+          setProgress(res.next);
+          engineRef.current?.setDiscoveryState?.(res.next.foundHomestayItems ?? [], res.next.mysteryCluesFound ?? []);
+        }
+        showToast(res.messageTh);
+        return;
+      }
       if (target.kind === 'npc' && target.refId) {
-        if (target.refId === 'npc_homestay_aunt' && p.homestayBreakfastStage === 'bought') {
+        if (target.refId === 'npc_homestay_manager' && p.homestayBreakfastStage === 'bought') {
           lannaAudio.playSfx('chime');
           setProgress((prev) =>
             addPlayerXp(
@@ -452,10 +541,39 @@ export default function App() {
               55,
             ).next,
           );
-          showToast('🍳 ส่งมอบมื้อเช้ากาดเช้าให้ป้าอุ่นเรือนเรียบร้อย! (+฿140 • +55 XP)');
+          showToast('🍳 ส่งมอบมื้อเช้ากาดเช้าให้อ้ายหนานแก้วเรียบร้อย! (+฿140 • +55 XP)');
         }
         const npc = NPCS.find((n) => n.id === target.refId) ?? null;
+        const flowerCount = Object.values(p.pickedFlowers ?? {}).reduce((s, n) => s + n, 0);
+        if (npc && flowerCount > 0) {
+          setQuickSheet({
+            titleTh: npc.nameTh,
+            subtitleTh: npc.titleTh,
+            actions: [
+              {
+                id: 'talk',
+                icon: '💬',
+                labelTh: 'พูดคุย & ดูภารกิจ',
+                onSelect: () => setDialogueNpc(npc),
+              },
+              {
+                id: 'trade_flowers',
+                icon: '🌸',
+                labelTh: `แลกดอกไม้กับ ${npc.nameTh} (${flowerCount} ดอก)`,
+                subTh: 'รับเงินและค่าประสบการณ์ทันที',
+                onSelect: () => {
+                  const res = tradeFlowersForReward(progressRef.current);
+                  if (res.ok) lannaAudio.playSfx('chime');
+                  setProgress(res.next);
+                  showToast(res.messageTh);
+                },
+              },
+            ],
+          });
+          return;
+        }
         setDialogueNpc(npc);
+        southernVoice.speakCue('greet');
       } else if (target.kind === 'stall' && target.refId) {
         const stall = STALLS.find((s) => s.id === target.refId) ?? null;
         setDialogueStall(stall);
@@ -569,8 +687,19 @@ export default function App() {
       } else if (target.kind === 'library_books') {
         setHistoricShop('library_books');
       } else if (target.kind === 'observatory') {
+        const obsStatus = isObservatoryOpen(p.gameMinutes);
+        if (!obsStatus.open) {
+          lannaAudio.playSfx('pound');
+          showToast('🔭 หอดูดาวเวียงเหนือเปิดเฉพาะเวลากลางคืน (18:30–05:30 น.) • ส่วนเมืองเก่าเดินเที่ยวได้ตลอด ๒๔ ชม.');
+          return;
+        }
         lannaAudio.playSfx('chime');
         setHistoricShop('observatory');
+      } else if (target.kind === 'ride_ferris' || target.kind === 'ride_carousel') {
+        setWorldActivity({
+          kind: 'ride_fair',
+          rideKind: target.kind === 'ride_ferris' ? 'ferris' : 'carousel',
+        });
       } else if (target.kind === 'claim_house') {
         const houseId = target.refId || 'vl_house_1';
         const floors: 1 | 2 = houseId.includes('2') ? 2 : 1;
@@ -740,6 +869,9 @@ export default function App() {
           wardrobe: cur.wardrobe,
           heldVisual: cur.heldVisual,
           activeVehicleId: mountedRef.current ? cur.activeVehicleId : null,
+          action: engineRef.current?.getPlayerAction?.() ?? 'idle',
+          micState: micStateRef.current,
+          isSpeaking: micSpeakingRef.current,
         });
       },
     });
@@ -755,6 +887,16 @@ export default function App() {
       engine.enterZone(initial.currentZone, initial.origin, initial.placedTrophies);
       lannaAudio.setMood(ZONES[initial.currentZone].musicMood);
       lannaAudio.setWeather(initial.weather);
+      mpClient.connectAndJoin({
+        roomCode: DEFAULT_SHARED_ROOM,
+        isPublic: true,
+        name: initial.playerName || 'นักเดินทางล้านนา',
+        dogName: initial.dogName || 'เจ้าปุยฝ้าย',
+        zone: initial.currentZone,
+        wardrobe: initial.wardrobe,
+        heldVisual: initial.heldVisual,
+        activeVehicleId: null,
+      });
     }
 
     return () => {
@@ -830,6 +972,48 @@ export default function App() {
     return () => clearInterval(syncPeerTick);
   }, [showToast, localHouseClaims]);
 
+  // WebRTC Voice manager listener -> updates HUD & 3D speaking ring on local avatar
+  useEffect(() => {
+    voiceRtc.onChange = (st) => {
+      setMicState(st.micState);
+      setMicEnabled(st.micState === 'on');
+      setMicSpeaking(st.isSpeaking);
+      setMicLevel(st.micLevel);
+      setSpeakerMuted(st.speakerMuted);
+      engineRef.current?.setLocalSpeaking?.(st.isSpeaking);
+    };
+    return () => {
+      voiceRtc.onChange = null;
+    };
+  }, []);
+
+  const handleToggleVoiceMic = useCallback(async () => {
+    if (micStateRef.current === 'on') {
+      voiceRtc.setMicMuted(true);
+      showToast('🔇 ปิดเสียงไมค์ชั่วคราวแล้ว');
+      return;
+    }
+    if (micStateRef.current === 'muted') {
+      voiceRtc.setMicMuted(false);
+      setMicGuideTh(null);
+      showToast('🎙️ เปิดไมโครโฟนสนทนาในห้องรวมแล้ว');
+      return;
+    }
+    const res = await voiceRtc.enableMic();
+    if (res.ok) {
+      setMicGuideTh(null);
+      showToast('🎙️ เปิดไมโครโฟนสนทนาสดในห้อง wiangnuea-main แล้ว!');
+    } else {
+      const msg = res.guideTh ?? 'ไม่สามารถเปิดไมค์ได้ในขณะนี้ ใช้แชทข้อความแทนได้เลย';
+      setMicState('off');
+      setMicEnabled(false);
+      setMicGuideTh(msg);
+      setGlobeInitialTab('chat');
+      setActiveModal('globe');
+      showToast(msg);
+    }
+  }, [showToast]);
+
   const openCreatorStudio = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     lannaAudio.unlockAndStart();
@@ -850,8 +1034,23 @@ export default function App() {
     setGameState('playing');
     document.body.dataset.state = 'playing';
     engineRef.current?.enterZone(locked.currentZone, locked.origin, locked.placedTrophies);
-    showToast(`ยินดีต้อนรับสู่ ${ZONES[locked.currentZone].nameTh} พร้อมน้องหมา "${locked.dogName}"!`);
-  }, [showToast]);
+    engineRef.current?.setDiscoveryState?.(locked.foundHomestayItems ?? [], locked.mysteryCluesFound ?? []);
+    // Auto-join default shared online room wiangnuea-main
+    mpClient.connectAndJoin({
+      roomCode: DEFAULT_SHARED_ROOM,
+      isPublic: true,
+      name: locked.playerName || 'นักเดินทางล้านนา',
+      dogName: locked.dogName || 'เจ้าปุยฝ้าย',
+      zone: locked.currentZone,
+      wardrobe: locked.wardrobe,
+      heldVisual: locked.heldVisual,
+      activeVehicleId: null,
+    });
+    lannaAudio.playSfx('chime');
+    if (welcomeTimerRef.current) window.clearTimeout(welcomeTimerRef.current);
+    setShowWelcomeBanner(true);
+    welcomeTimerRef.current = window.setTimeout(() => setShowWelcomeBanner(false), 5200);
+  }, []);
 
   // Global keyboard shortcuts (Enter/Space Title -> Creator, H HUD, E interact, V mount vehicle, L headlights, B horn, Esc/P Pause)
   useEffect(() => {
@@ -923,12 +1122,13 @@ export default function App() {
     setProgress((prev) => {
       const deliveredBreakfast = zoneId === 'homestay' && prev.homestayBreakfastStage === 'bought';
       if (deliveredBreakfast) {
-        showToast('🍳 นำมื้อเช้าจากกาดเช้ากลับมาถึงโฮมสเตย์แล้ว! ไปส่งป้าอุ่นเรือนเพื่อรับรางวัล (+฿140)');
+        showToast('🍳 นำของฝากจากกาดเช้ากลับมาถึงโฮมสเตย์แล้ว! ไปส่งอ้ายหนานแก้วเพื่อรับรางวัล (+฿140)');
       }
       return { ...prev, currentZone: zoneId };
     });
     engineRef.current?.enterZone(zoneId, progress.origin, progress.placedTrophies);
-    showToast(`เดินทางถึง ${ZONES[zoneId].nameTh} แล้ว!`);
+    const passportReq = getPassportRequirementNote(zoneId);
+    showToast(passportReq ? `เดินทางถึง ${ZONES[zoneId].nameTh} แล้ว! • ${passportReq}` : `เดินทางถึง ${ZONES[zoneId].nameTh} แล้ว!`);
   };
 
   const handleToggleGraphicsQuality = useCallback(() => {
@@ -955,7 +1155,11 @@ export default function App() {
       showToast(access.reasonTh || 'ขบวนรถไฟไปปลายทางนี้ปิดให้บริการชั่วคราว');
       return;
     }
-    const payResult = processPayment(progress, fareBaht, method);
+    const gate = getPassportGateStatus(progress, zoneId);
+    if (gate.required && !gate.ready && gate.messageTh) {
+      showToast(gate.messageTh);
+    }
+    const payResult = processPayment(progress, fareBaht, method, `ตั๋วรถไฟไป ${TRAIN_STATIONS[zoneId].stationNameTh} (${passengers} คน)`);
     if (!payResult.ok) {
       showToast(payResult.messageTh);
       return;
@@ -974,11 +1178,12 @@ export default function App() {
       lannaAudio.setMood(ZONES[zoneId].musicMood);
       setProgress((prev) => ({ ...prev, currentZone: zoneId }));
       engineRef.current?.enterZone(zoneId, progressRef.current.origin, progressRef.current.placedTrophies);
-      showToast(
-        `🚂 ปู๊นๆ! ถึง ${TRAIN_STATIONS[zoneId].stationNameTh} แล้ว (${passengers} คน${fareBaht > 0 ? ` • ${payResult.messageTh}` : ' • ฟรี!'})`,
-      );
+      const passportReq = getPassportRequirementNote(zoneId);
+      const extraNote = passportReq ? ` • ${passportReq}` : '';
+      showToast(`🚂 ถึงสถานี ${TRAIN_STATIONS[zoneId].stationNameTh} แล้ว (${passengers} คน${fareBaht > 0 ? ` • ${payResult.messageTh}` : ' • ฟรี!'})${extraNote}`);
     };
     setTrainRideTarget(zoneId);
+    showToast(`🚂 กำลังเดินทางไปสถานี ${TRAIN_STATIONS[zoneId].stationNameTh}...`);
     if (engineRef.current) {
       engineRef.current.startTrainCabinRide(finishArrival, zoneId);
     } else {
@@ -1021,7 +1226,7 @@ export default function App() {
         (itemId === 'food_moo_ping_sticky' || itemId === 'ing_sticky_rice');
       if (isBreakfastItem && (progress.homestayBreakfastStage ?? 'none') !== 'delivered') {
         setProgress({ ...res.next, homestayBreakfastStage: 'bought' });
-        showToast(`${res.messageTh} • 🍳 ภารกิจมื้อเช้า: นำกลับไปฝากป้าอุ่นเรือนที่โฮมสเตย์ได้เลย!`);
+        showToast(`${res.messageTh} • ☕ นำของฝากจากกาดเช้ากลับไปให้อ้ายหนานแก้วที่โฮมสเตย์ได้เลย!`);
         return;
       }
     }
@@ -1176,6 +1381,7 @@ export default function App() {
   const handleCompleteQuest = (questId: string) => {
     const res = completeQuestById(progress, questId);
     if (res.ok) {
+      southernVoice.speakRareItem();
       lannaAudio.playSfx('chime');
       const xpRes = addPlayerXp(
         {
@@ -1271,8 +1477,13 @@ export default function App() {
       {/* Isolated Three.js WebGL Mount Container */}
       <div ref={canvasMountRef} data-testid="three-canvas" className="fixed inset-0 z-10" />
 
-      {/* STEP 1: Dedicated Standalone Cover Screen */}
-      {gameState === 'title' && <TitleScreen onStartSolo={openCreatorStudio} />}
+      {/* STEP 1: Live 3D Cover Screen (no static image overlay) */}
+      {gameState === 'title' && (
+        <TitleScreen
+          onStartSolo={openCreatorStudio}
+          onOpenHowToPlay={() => setActiveModal('how_to_play')}
+        />
+      )}
 
       {/* STEP 2: Fast 3-Tabbed 3D Character Studio */}
       {gameState === 'creator' && (
@@ -1324,6 +1535,7 @@ export default function App() {
           onStandUp={() => engineRef.current?.standUp()}
           mountedVehicle={mountedVehicle}
           toastMessage={toastMessage}
+          voiceCaption={voiceCaption}
           musicMuted={musicMuted}
           trackNameTh={lannaAudio.currentTrackNameTh}
           peerCount={mpPeersCount}
@@ -1347,24 +1559,27 @@ export default function App() {
               setActiveModal(null);
               setWorldActivity({ kind: 'dealership' });
             } else {
-              setActiveModal(m);
+            if (m === 'globe') setGlobeInitialTab('players');
+            setActiveModal(m);
             }
           }}
           onToggleVehicleMount={handleToggleVehicleMount}
+          onExitVehicleSafely={() => {
+            if (bikeRef.current) {
+              setRidingBicycle(false);
+              engineRef.current?.setBicycleRiding(false);
+            }
+            setMountedVehicle(false);
+            setProgress((prev) => ({ ...prev, engineStarted: false }));
+            engineRef.current?.exitVehicleSafely?.();
+            lannaAudio.playSfx('step');
+            showToast('🚶 ลงจากรถเรียบร้อยแล้ว');
+          }}
           weatherBanner={weatherBanner}
           micEnabled={micEnabled}
+          micSpeaking={micSpeaking}
           onToggleMic={() => {
-            const gate = canEnableVoiceChat(progress.friends, null);
-            if (!gate.allowed) {
-              showToast(gate.reasonTh || 'กรุณาเพิ่มเพื่อนก่อนเปิดไมค์คุยเสียง');
-              setActiveModal('friends');
-              return;
-            }
-            setMicEnabled((v) => {
-              const next = !v;
-              showToast(next ? '🎙️ เปิดไมโครโฟนสนทนากับเพื่อนแล้ว' : '🔇 ปิดไมโครโฟนแล้ว');
-              return next;
-            });
+            void handleToggleVoiceMic();
           }}
           onCapturePhoto={() => handleCapturePhoto()}
           ridingBicycle={ridingBicycle}
@@ -1378,6 +1593,44 @@ export default function App() {
           onDriveControl={(patch) => engineRef.current?.setDriveControls(patch)}
           onToggleHeadlights={handleToggleHeadlights}
           onHonkHorn={handleHonkHorn}
+          onJump={() => engineRef.current?.triggerJump?.()}
+          onToggleCrouch={() => engineRef.current?.toggleCrouch?.()}
+          onToggleDance={() => engineRef.current?.toggleDance?.()}
+          onAvatarQuickAction={() => {
+            const foods = Object.entries(progress.inventory)
+              .filter(([id, qty]) => {
+                const it = CATALOG_BY_ID[id];
+                return qty > 0 && it && (it.energyRestore ?? 0) > 0;
+              })
+              .slice(0, 3);
+            const actions: QuickActionItem[] = foods.map(([id, qty]) => {
+              const item = CATALOG_BY_ID[id]!;
+              return {
+                id: `eat_${id}`,
+                icon: '🍜',
+                labelTh: `กิน ${item.nameTh} (มี ${qty})`,
+                subTh: `ฟื้นพลังงาน +${item.energyRestore ?? 20}%`,
+                onSelect: () => handleEatItem(id),
+              };
+            });
+            actions.push({
+              id: 'open_bag',
+              icon: '🎒',
+              labelTh: 'เปิดกระเป๋าทั้งหมด',
+              onSelect: () => setActiveModal('catalog'),
+            });
+            setQuickSheet({
+              titleTh: progress.playerName || 'ตัวละครของคุณ',
+              subtitleTh: `พลังงาน ${Math.round(progress.energy)}% • แตะเพื่อกินอาหารหรือเปิดกระเป๋า`,
+              actions,
+            });
+          }}
+          activeFairRide={activeFairRide}
+          onExitFairRide={() => {
+            engineRef.current?.stopFairRide?.();
+            setActiveFairRide(null);
+            showToast('ลงจากเครื่องเล่นเรียบร้อยแล้ว');
+          }}
           onDropHeldItem={handleDropHeldItem}
           onToggleWeather={(w) => {
             const wasRain = progress.weather === 'light_rain' || progress.weather === 'heavy_rain';
@@ -1388,6 +1641,9 @@ export default function App() {
             showWeatherBanner(getWeatherNotificationTh(w, progress.season, progress.gameMinutes));
             engineRef.current?.setAtmosphereState(progress.gameMinutes, w, progress.incenseLit);
             lannaAudio.setWeather(w);
+            if (!wasRain && (w === 'light_rain' || w === 'heavy_rain')) {
+              southernVoice.speakCue('rain_start');
+            }
           }}
           onToggleIncense={() => {
             const next = !progress.incenseLit;
@@ -1406,8 +1662,31 @@ export default function App() {
             const next = !musicMuted;
             setMusicMuted(next);
             lannaAudio.setMuted(next);
+            southernVoice.setMuted(next);
           }}
           onToggleGraphicsQuality={handleToggleGraphicsQuality}
+          onResetGame={() => {
+            const fresh = createNewLifeProgress(progress, false);
+            setProgress(fresh);
+            setNewLifeStep(0);
+            setActiveModal(null);
+            setActiveFairRide(null);
+            setRidingBicycle(false);
+            setMountedVehicle(false);
+            engineRef.current?.setBicycleRiding(false);
+            engineRef.current?.resetWorldState?.();
+            engineRef.current?.enterZone(fresh.currentZone, fresh.origin, fresh.placedTrophies);
+            engineRef.current?.setDiscoveryState?.([], []);
+            lannaAudio.playSfx('chime');
+            showToast('🌱 รีเซ็ตและเริ่มชีวิตใหม่ทั้งหมดตั้งแต่ต้นเรียบร้อยแล้ว!');
+          }}
+          closingWarnings={getClosingSoonWarnings(progress.currentZone, progress.gameMinutes, progress.weather)}
+          passportNote={getPassportRequirementNote(progress.currentZone)}
+          showWelcomeBanner={showWelcomeBanner}
+          onDismissWelcomeBanner={() => {
+            if (welcomeTimerRef.current) window.clearTimeout(welcomeTimerRef.current);
+            setShowWelcomeBanner(false);
+          }}
         />
       )}
 
@@ -1443,6 +1722,7 @@ export default function App() {
           bankBalance={progress.bankBalance ?? 0}
           cardBalance={progress.cardBalance ?? 0}
           cardActive={progress.cardActive !== false}
+          paymentHistory={progress.paymentHistory ?? []}
           onTravel={handleTrainTravel}
           onClose={() => setActiveModal(null)}
         />
@@ -1537,6 +1817,41 @@ export default function App() {
           onClose={() => setActiveModal(null)}
         />
       )}
+
+      <GlobeOnlineModal
+        open={activeModal === 'globe'}
+        onClose={() => setActiveModal(null)}
+        connected={Boolean(mpRoomCode)}
+        roomCode={mpRoomCode ?? DEFAULT_SHARED_ROOM}
+        selfName={progress.playerName || 'นักเดินทางล้านนา'}
+        selfZone={progress.currentZone}
+        peers={Array.from(mpClient.peers.values())}
+        chatLog={mpChatLog}
+        micState={micState}
+        isSpeaking={micSpeaking}
+        micLevel={micLevel}
+        speakerMuted={speakerMuted}
+        micGuideTh={micGuideTh}
+        onToggleMic={() => {
+          void handleToggleVoiceMic();
+        }}
+        onRetryMic={() => {
+          void handleToggleVoiceMic();
+        }}
+        onToggleSpeaker={() => voiceRtc.setSpeakerMuted(!speakerMuted)}
+        onSendChat={(text) => mpClient.sendChat(text)}
+        initialTab={globeInitialTab}
+      />
+
+      <HowToPlayModal open={activeModal === 'how_to_play'} onClose={() => setActiveModal(null)} />
+
+      <QuickActionSheet
+        open={Boolean(quickSheet)}
+        titleTh={quickSheet?.titleTh ?? ''}
+        subtitleTh={quickSheet?.subtitleTh}
+        actions={quickSheet?.actions ?? []}
+        onClose={() => setQuickSheet(null)}
+      />
 
       {activeModal === 'passport' && (
         <PassportModal
@@ -1712,15 +2027,18 @@ export default function App() {
                       setProgress(fresh);
                       setNewLifeStep(0);
                       setActiveModal(null);
+                      setActiveFairRide(null);
                       setRidingBicycle(false);
                       setMountedVehicle(false);
                       engineRef.current?.setBicycleRiding(false);
+                      engineRef.current?.resetWorldState?.();
                       engineRef.current?.enterZone(fresh.currentZone, fresh.origin, fresh.placedTrophies);
+                      engineRef.current?.setDiscoveryState?.([], []);
                       lannaAudio.playSfx('chime');
                       showToast(
                         keepPrestige
                           ? `🌱 เริ่มชีวิตใหม่สำเร็จ! (ตราเกียรติยศ ×${fresh.prestigeCount} • โบนัสเริ่มต้น +฿${(fresh.prestigeCount ?? 0) * 200})`
-                          : '🌱 เริ่มชีวิตใหม่ตั้งแต่ต้นเรียบร้อยแล้ว!',
+                          : '🌱 รีเซ็ตและเริ่มชีวิตใหม่ทั้งหมดตั้งแต่ต้นเรียบร้อยแล้ว!',
                       );
                     }}
                     className="flex-1 rounded-xl bg-rose-500 py-2 text-xs font-bold text-white hover:bg-rose-400"
@@ -1801,11 +2119,24 @@ export default function App() {
           activity={worldActivity}
           progress={progress}
           houseClaims={mergedHouseClaims}
+          activeFairRide={activeFairRide}
           onBuyCart={handleBuyCart}
           onBuyOrSelectVehicle={handleBuyOrSelectVehicle}
           onSellOwnStallItem={handleSellOwnStallItem}
           onConfirmClaimHouse={handleConfirmClaimHouse}
           onTakePhoto={handleTakePhoto}
+          onStartFairRide={(rideKind, companionName) => {
+            setActiveFairRide(rideKind);
+            engineRef.current?.startFairRide(rideKind, companionName, 18);
+            lannaAudio.playSfx('chime');
+            const rideName = rideKind === 'ferris' ? 'ชิงช้าสวรรค์' : 'ม้าหมุน';
+            showToast(`✨ ขึ้นเล่น${rideName}${companionName === 'คนเดียว' ? 'คนเดียว' : `คู่กับ "${companionName}"`} แล้ว!`);
+          }}
+          onExitFairRide={() => {
+            engineRef.current?.stopFairRide?.();
+            setActiveFairRide(null);
+            showToast('ลงจากเครื่องเล่นเรียบร้อยแล้ว');
+          }}
           onClose={() => setWorldActivity(null)}
         />
       )}

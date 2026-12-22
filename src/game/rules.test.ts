@@ -3,7 +3,23 @@ import assert from 'node:assert/strict';
 import { LANNA_TRACKS } from '../audio/lannaSynth';
 import { CATALOG_BY_ID, CATALOG_ITEMS } from './catalog';
 import { UI_LOCALE } from './localization';
-import { CAREERS, CHECKIN_PRESETS, MAIN_TRAIN_HUBS, SIAMSIE_FORTUNES, STALLS, STAR_FAIR_PRIZES, TRAIN_STATIONS, VEHICLES, ZONES } from './worldData';
+import { analyzeFortuneQuestion } from './fortuneEngine';
+import {
+  CAREERS,
+  CHECKIN_PRESETS,
+  CONVENIENCE_ZONES,
+  DEFAULT_SHARED_ROOM,
+  FLOWER_CATALOG,
+  HOMESTAY_LOST_ITEMS,
+  MAIN_TRAIN_HUBS,
+  MYSTERY_MOUNTAIN_CLUES,
+  SIAMSIE_FORTUNES,
+  STALLS,
+  STAR_FAIR_PRIZES,
+  TRAIN_STATIONS,
+  VEHICLES,
+  ZONES,
+} from './worldData';
 import {
   addPlayerXp,
   advanceGameTime,
@@ -11,25 +27,32 @@ import {
   applyCreatorProfile,
   buyCatalogItem,
   buyVehicle,
+  calculatePaymentTotal,
   calculateRhythmScore,
   canEnableVoiceChat,
   changeCareerViaRecruiter,
+  collectHomestayLostItem,
   completeQuestById,
   computeGhostAlert,
   createInitialProgress,
+  createMarketCustomerOrder,
   createNewLifeProgress,
+  discoverMysteryClue,
   drawSiamsieStick,
   drawStarFairPrize,
   exportSaveCode,
+  getActiveCareerQuests,
   getActiveQuestGuide,
   getActiveRealWorldFestival,
   getCareerDisplayLabel,
   getCatalogStats,
+  getClosingSoonWarnings,
   getCuratedHairstyles,
   getMatchedScenicPhotoQuests,
   getMoodMetaTh,
   getObservatorySeasonalReward,
   getPassportObjectives,
+  getPassportRequirementNote,
   getTimePhase,
   getTrainStationStatus,
   getWeatherNotificationTh,
@@ -39,13 +62,16 @@ import {
   isBoatRentalOpen,
   isCareerOpenNow,
   isDealershipOpen,
+  isObservatoryOpen,
   isZoneAccessible,
   MAX_LEVEL,
+  pickFlower,
   processPayment,
   recordActivityCompletion,
   selectBestInteractableTarget,
   sellOwnStallItem,
   toggleTrophyOnShelf,
+  tradeFlowersForReward,
   transferBankFunds,
   triggerNpcAnger,
   updateWardrobePiece,
@@ -154,7 +180,7 @@ test('locked career setup, unemployed status label, recruiter career swap, and v
   assert.ok(getCareerDisplayLabel(changed.next.activeCareerId).labelTh.includes('มีอาชีพ:'));
 
   assert.equal(VEHICLES[0].id, 'scooter');
-  assert.ok(VEHICLES[0].nameTh.includes('เวฟ 100'));
+  assert.ok(VEHICLES[0].nameTh.includes('ซาเล้ง'));
   assert.equal(VEHICLES[0].requiredLevel, 1);
 
   const scooterBuy = buyVehicle({ ...changed.next, baht: 1000 }, 'scooter');
@@ -184,22 +210,29 @@ test('village house is placed cleanly on dry land clear of river water', () => {
   assert.ok(Math.abs(hx) < 40);
 });
 
-test('homestay platter quest enforces owning real market ingredients and completing activity before completion', () => {
+test('homestay lost items and mountain mystery stamps quests enforce collecting all 3 targets each', () => {
   const prog = createInitialProgress('china', 'อาหมิง');
-  // Initially missing ing_sticky_rice, ing_tomato_doi, and khantoke activity
-  const blocked = completeQuestById(prog, 'q_homestay_host');
-  assert.equal(blocked.ok, false);
+  assert.equal(completeQuestById(prog, 'q_homestay_lost_items').ok, false);
 
-  const withIngredients = {
-    ...prog,
-    inventory: { ...prog.inventory, ing_sticky_rice: 1, ing_prik_num: 1, ing_tomato_doi: 1 },
-  };
-  const blockedNoMinigame = completeQuestById(withIngredients, 'q_homestay_host');
-  assert.equal(blockedNoMinigame.ok, false);
+  let cur = prog;
+  for (const item of HOMESTAY_LOST_ITEMS) {
+    const res = collectHomestayLostItem(cur, item.id);
+    assert.equal(res.ok, true);
+    cur = res.next;
+  }
+  assert.equal((cur.foundHomestayItems ?? []).length, 3);
+  const doneHomestay = completeQuestById(cur, 'q_homestay_lost_items');
+  assert.equal(doneHomestay.ok, true);
 
-  const ready = recordActivityCompletion(withIngredients, 'minigame_arrange_khantoke');
-  const okRes = completeQuestById(ready, 'q_homestay_host');
-  assert.equal(okRes.ok, true);
+  assert.equal(completeQuestById(doneHomestay.next, 'q_mountain_mystery_stamps').ok, false);
+  let mtn = doneHomestay.next;
+  for (const clue of MYSTERY_MOUNTAIN_CLUES) {
+    const res = discoverMysteryClue(mtn, clue.id);
+    assert.equal(res.ok, true);
+    mtn = res.next;
+  }
+  assert.equal((mtn.mysteryCluesFound ?? []).length, 3);
+  assert.equal(completeQuestById(mtn, 'q_mountain_mystery_stamps').ok, true);
 });
 
 test('own morning market stall sales earn profit from inventory', () => {
@@ -302,7 +335,7 @@ test('UI_LOCALE provides เวียงเหนือ cover and complete Thai 
   for (const sec of requiredSections) {
     assert.ok(UI_LOCALE[sec], `Missing locale section: ${sec}`);
   }
-  assert.equal(UI_LOCALE.title.gameTitle, 'เวียงเหนือ');
+  assert.equal(UI_LOCALE.title.gameTitle, 'ชาวเลปักษ์ใต้');
   assert.equal(UI_LOCALE.title.startBtn, 'เริ่มเกม');
   assert.ok(UI_LOCALE.hud.hideBarBtn.includes('[H]'));
   assert.ok(UI_LOCALE.hud.showBarBtn.includes('[H]'));
@@ -342,9 +375,9 @@ test('game starts in bright daytime morning, Siamsie has 28 fortunes, and Star F
 test('connected train network simplifies to 3 clean Northern hub names and enforces weather/hours', () => {
   assert.equal(MAIN_TRAIN_HUBS.length, 3);
   const hubNames = MAIN_TRAIN_HUBS.map((h) => h.stationNameTh);
-  assert.ok(hubNames.includes('สถานีเวียงเก่า'));
-  assert.ok(hubNames.includes('สถานีโฮมสเตย์ริมน้ำ'));
-  assert.ok(hubNames.includes('สถานีดอยหมอก'));
+  assert.ok(hubNames.some((n) => n.includes('BTS')));
+  assert.ok(hubNames.some((n) => n.includes('MRT')));
+  assert.ok(hubNames.some((n) => n.includes('อันดามัน')));
 
   const zoneIds = Object.keys(ZONES) as Array<keyof typeof ZONES>;
   for (const zid of zoneIds) {
@@ -473,9 +506,17 @@ test('economy helpers support cash/card/scan payment, bank transfers, and passpo
   assert.equal(cashOk.ok, true);
   assert.equal(cashOk.next.baht, 700);
 
-  const cardOk = processPayment(cashOk.next, 250, 'card');
+  const cardFee = calculatePaymentTotal(250, 'card');
+  assert.equal(cardFee.feeBaht, 7);
+  assert.equal(cardFee.totalAmount, 257);
+
+  const cardOk = processPayment(cashOk.next, 250, 'card', 'ตั๋วรถไฟทดสอบ');
   assert.equal(cardOk.ok, true);
-  assert.equal(cardOk.next.cardBalance, 150);
+  assert.equal(cardOk.feeBaht, 7);
+  assert.equal(cardOk.totalAmount, 257);
+  assert.equal(cardOk.next.cardBalance, 143);
+  assert.ok((cardOk.next.paymentHistory ?? []).length >= 2);
+  assert.equal(cardOk.next.paymentHistory?.[0]?.labelTh, 'ตั๋วรถไฟทดสอบ');
 
   const cardFrozen = processPayment({ ...prog, cardActive: false }, 50, 'card');
   assert.equal(cardFrozen.ok, false);
@@ -512,4 +553,97 @@ test('economy helpers support cash/card/scan payment, bank transfers, and passpo
   assert.ok(objs.some((o) => o.id === 'obj_stamps'));
   assert.ok(objs.some((o) => o.id === 'obj_observatory'));
   assert.ok(objs.some((o) => o.id === 'obj_bank' && o.done));
+});
+
+test('observatory hours, closing-soon warnings, passport notes, and market customer orders work accurately', () => {
+  assert.equal(calculatePaymentTotal(0, 'card').totalAmount, 0);
+  assert.equal(calculatePaymentTotal(40, 'card').feeBaht, 1);
+  assert.equal(calculatePaymentTotal(200, 'cash').feeBaht, 0);
+  assert.equal(calculatePaymentTotal(200, 'scan').feeBaht, 0);
+
+  // Observatory opens strictly at night (18:30 - 05:30)
+  assert.equal(isObservatoryOpen(12 * 60).open, false);
+  assert.equal(isObservatoryOpen(18 * 60).open, false);
+  assert.equal(isObservatoryOpen(18 * 60 + 30).open, true);
+  assert.equal(isObservatoryOpen(2 * 60).open, true);
+  assert.equal(isObservatoryOpen(5 * 60 + 45).open, false);
+
+  // Closing soon warnings within 45 min
+  const mmClosing = getClosingSoonWarnings('morning_market', 8 * 60, 'clear');
+  assert.ok(mmClosing.length >= 1 && mmClosing[0].includes('ใกล้ปิด'));
+  assert.equal(getClosingSoonWarnings('morning_market', 5 * 60, 'clear').length, 0);
+
+  const nmClosing = getClosingSoonWarnings('night_market', 21 * 60, 'clear');
+  assert.ok(nmClosing.length >= 1);
+
+  const obsClosing = getClosingSoonWarnings('oldtown', 5 * 60, 'clear');
+  assert.ok(obsClosing.some((w) => w.includes('หอดูดาว')));
+
+  // Passport notes
+  assert.ok(getPassportRequirementNote('mountain')?.includes('พาสปอร์ต'));
+  assert.ok(getPassportRequirementNote('oldtown')?.includes('๒๔ ชม.'));
+  assert.equal(getPassportRequirementNote('village'), null);
+
+  // Morning market customer order generator
+  assert.equal(createMarketCustomerOrder([], 1), null);
+  const order = createMarketCustomerOrder(['food_nam_prik_num', 'food_sai_ua'], 2);
+  assert.ok(order && ['food_nam_prik_num', 'food_sai_ua'].includes(order.itemId));
+  assert.ok(order!.customerNameTh.length > 0 && order!.tipBaht >= 0);
+});
+
+test('v10 systems: shared room constant, 4 convenience zones, flower pick/trade, career quest binding, Thai NLP fortune, and full reset', () => {
+  assert.equal(DEFAULT_SHARED_ROOM, 'wiangnuea-main');
+  assert.equal(CONVENIENCE_ZONES.length, 4);
+  for (const zone of CONVENIENCE_ZONES) {
+    assert.ok(zone.itemIds.length >= 2);
+    for (const id of zone.itemIds) {
+      assert.ok(CATALOG_BY_ID[id], `Missing catalog item in convenience zone ${zone.id}: ${id}`);
+    }
+  }
+
+  const prog = createInitialProgress('china', 'อาหมิง');
+  const firstFlower = FLOWER_CATALOG[0];
+  const picked = pickFlower(prog, firstFlower.id);
+  assert.equal(picked.ok, true);
+  assert.equal(picked.next.heldVisual, 'flowers');
+  const traded = tradeFlowersForReward(picked.next);
+  assert.equal(traded.ok, true);
+  assert.ok(traded.next.baht > picked.next.baht);
+
+  const bound = applyCreatorProfile(prog, { activeCareerId: 'weaver_master', lockCareer: true });
+  assert.equal(bound.checkinCareerId, 'weaver_master');
+  const careerQuestResult = getActiveCareerQuests(bound);
+  assert.ok(careerQuestResult.careerQuests.length >= 1);
+
+  const loveFortune = analyzeFortuneQuestion('ความรักช่วงนี้จะสมหวังกับคนที่แอบชอบไหม');
+  assert.equal(loveFortune.categoryId, 'love');
+  assert.ok(loveFortune.energyPercent >= 35 && loveFortune.energyPercent <= 99);
+  assert.ok(loveFortune.mainPredictionTh.length > 10 && loveFortune.actionAdviceTh.length > 10);
+
+  const workFortune = analyzeFortuneQuestion('การงานและเงินเดือนใหม่จะดีขึ้นไหม');
+  assert.equal(workFortune.categoryId, 'work_money');
+  const studyFortune = analyzeFortuneQuestion('สอบปลายภาคและโปรเจกต์จะผ่านไหม');
+  assert.equal(studyFortune.categoryId, 'study');
+
+  const dirty = {
+    ...picked.next,
+    foundHomestayItems: [HOMESTAY_LOST_ITEMS[0].id],
+    mysteryCluesFound: [MYSTERY_MOUNTAIN_CLUES[0].id],
+    paymentHistory: [
+      {
+        id: 'p1',
+        labelTh: 'test',
+        method: 'card' as const,
+        baseAmount: 100,
+        feeBaht: 3,
+        totalAmount: 103,
+        ts: Date.now(),
+      },
+    ],
+  };
+  const reset = createNewLifeProgress(dirty, false);
+  assert.equal(Object.keys(reset.pickedFlowers ?? {}).length, 0);
+  assert.equal((reset.foundHomestayItems ?? []).length, 0);
+  assert.equal((reset.mysteryCluesFound ?? []).length, 0);
+  assert.equal((reset.paymentHistory ?? []).length, 0);
 });

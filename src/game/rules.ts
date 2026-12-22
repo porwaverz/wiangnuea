@@ -7,6 +7,7 @@ import {
   MoodState,
   OriginId,
   PassportObjectiveItem,
+  PaymentHistoryEntry,
   PaymentMethod,
   PlayerProgress,
   QuestDef,
@@ -18,7 +19,22 @@ import {
   WeatherType,
   ZoneId,
 } from './types';
-import { CAREERS, NPCS, ORIGINS, PASSPORT_LANDMARKS, QUESTS, SIAMSIE_FORTUNES, STAR_FAIR_PRIZES, TRAIN_STATIONS, VEHICLES, ZONES } from './worldData';
+import {
+  CAREERS,
+  CAREER_QUEST_MAP,
+  FLOWER_CATALOG,
+  HOMESTAY_LOST_ITEMS,
+  MYSTERY_MOUNTAIN_CLUES,
+  NPCS,
+  ORIGINS,
+  PASSPORT_LANDMARKS,
+  QUESTS,
+  SIAMSIE_FORTUNES,
+  STAR_FAIR_PRIZES,
+  TRAIN_STATIONS,
+  VEHICLES,
+  ZONES,
+} from './worldData';
 
 export function createInitialProgress(
   origin: OriginId = 'china',
@@ -93,6 +109,11 @@ export function createInitialProgress(
     cardBalance: 400,
     cardActive: true,
     graphicsQuality: 'high',
+    checkinCareerId: null,
+    pickedFlowers: {},
+    foundHomestayItems: [],
+    mysteryCluesFound: [],
+    paymentHistory: [],
   };
 }
 
@@ -242,6 +263,11 @@ export function importSaveCode(rawCode: string, fallback: PlayerProgress): { ok:
         passportStamps: parsed.passportStamps ?? {},
         photoQuestsDone: Array.isArray(parsed.photoQuestsDone) ? parsed.photoQuestsDone : [],
         homestayBreakfastStage: parsed.homestayBreakfastStage ?? 'none',
+        checkinCareerId: parsed.checkinCareerId ?? null,
+        pickedFlowers: parsed.pickedFlowers ?? {},
+        foundHomestayItems: Array.isArray(parsed.foundHomestayItems) ? parsed.foundHomestayItems : [],
+        mysteryCluesFound: Array.isArray(parsed.mysteryCluesFound) ? parsed.mysteryCluesFound : [],
+        paymentHistory: Array.isArray(parsed.paymentHistory) ? parsed.paymentHistory : [],
       },
       messageTh: 'นำเข้ารหัสเซฟสำเร็จ! ยินดีต้อนรับกลับสู่เวียงเหนือ',
     };
@@ -250,18 +276,24 @@ export function importSaveCode(rawCode: string, fallback: PlayerProgress): { ok:
   }
 }
 
-/** "เริ่มชีวิตใหม่" (New Life / Reset) with optional Prestige memory bonus */
+/** "เริ่มชีวิตใหม่" (New Life / Full Reset) — resets everything when keepPrestige is false */
 export function createNewLifeProgress(prev: PlayerProgress, keepPrestige: boolean): PlayerProgress {
   const fresh = createInitialProgress(prev.origin, prev.playerName, prev.dogName);
   const nextPrestige = keepPrestige ? (prev.prestigeCount ?? 0) + 1 : 0;
   return {
     ...fresh,
-    wardrobe: { ...prev.wardrobe },
+    wardrobe: keepPrestige ? { ...prev.wardrobe } : { ...fresh.wardrobe },
     showWatermark: prev.showWatermark ?? true,
+    graphicsQuality: prev.graphicsQuality ?? 'high',
     prestigeCount: nextPrestige,
     baht: fresh.baht + (keepPrestige ? nextPrestige * 200 : 0),
     passportStamps: keepPrestige ? { ...(prev.passportStamps ?? {}) } : {},
-    friends: prev.friends ?? [],
+    friends: keepPrestige ? (prev.friends ?? []) : [],
+    pickedFlowers: {},
+    foundHomestayItems: [],
+    mysteryCluesFound: [],
+    paymentHistory: [],
+    checkinCareerId: keepPrestige ? (prev.checkinCareerId ?? null) : null,
   };
 }
 
@@ -446,6 +478,7 @@ export function applyCreatorProfile(
     dogName?: string;
     origin?: OriginId;
     activeCareerId?: string;
+    checkinCareerId?: string | null;
     wardrobe?: WardrobeSelection;
     lockCareer?: boolean;
   },
@@ -455,12 +488,19 @@ export function applyCreatorProfile(
     patch.activeCareerId === 'unemployed' || CAREERS.some((c) => c.id === patch.activeCareerId)
       ? patch.activeCareerId!
       : current.activeCareerId;
+  const nextCheckinCareer =
+    patch.checkinCareerId !== undefined
+      ? patch.checkinCareerId
+      : patch.lockCareer && validCareer !== 'unemployed'
+      ? validCareer
+      : current.checkinCareerId ?? null;
   return {
     ...current,
     playerName: (patch.playerName ?? current.playerName).trim() || 'นักเดินทางน้อย',
     dogName: (patch.dogName ?? current.dogName).trim() || 'เจ้าปุยฝ้าย',
     origin: nextOrigin,
     activeCareerId: validCareer,
+    checkinCareerId: nextCheckinCareer,
     careerLocked: patch.lockCareer ?? current.careerLocked,
     wardrobe: patch.wardrobe ?? current.wardrobe,
   };
@@ -798,6 +838,8 @@ const ACTIVITY_LABELS_TH: Record<string, string> = {
   minigame_rhythm_salo_sueng: 'บรรเลงดนตรีสะล้อ-ซึงจบ 1 บทเพลง',
   temple_prayer: 'ไหว้พระประธานทองคำในวัดเวียงเหนือหรือวัดยอดดอย',
   photo_spot: 'ถ่ายภาพเช็กอินย่านตึกแถวเก่า',
+  homestay_lost_all: 'เก็บของหายในสวนดอกไม้โฮมสเตย์ครบ 3 ชิ้น',
+  mystery_mountain_all: 'ค้นพบตราประทับลึกลับบนภูเขาครบ 3 จุด',
 };
 
 export function recordActivityCompletion(progress: PlayerProgress, activityId: string): PlayerProgress {
@@ -820,6 +862,12 @@ export function getMissingQuestActivities(
   if (progress.incenseLit) done.add('shrine_waterfall');
   if (progress.caveHerbUnlocked) done.add('cave_herb_unlocked');
   if (progress.photosTaken > 0) done.add('photo_spot');
+  if ((progress.foundHomestayItems?.length ?? 0) >= HOMESTAY_LOST_ITEMS.length) {
+    done.add('homestay_lost_all');
+  }
+  if ((progress.mysteryCluesFound?.length ?? 0) >= MYSTERY_MOUNTAIN_CLUES.length) {
+    done.add('mystery_mountain_all');
+  }
   return quest.requiredActivities
     .filter((actExpr) => !actExpr.split('|').some((actId) => done.has(actId)))
     .map((actExpr) => {
@@ -1217,33 +1265,135 @@ export function getObservatorySeasonalReward(season: SeasonType): {
   };
 }
 
-/** Process a purchase using Cash (wallet), Card, or Scan QR (bank balance). */
+/** Compute transparent checkout pricing; card payments incur a +2.5% fee rounded UP to integer. */
+export function calculatePaymentTotal(
+  baseAmount: number,
+  method: PaymentMethod,
+): { baseAmount: number; feeBaht: number; totalAmount: number } {
+  const safeBase = Math.max(0, Math.round(baseAmount));
+  if (safeBase === 0 || method !== 'card') {
+    return { baseAmount: safeBase, feeBaht: 0, totalAmount: safeBase };
+  }
+  const feeBaht = Math.ceil(safeBase * 0.025);
+  return { baseAmount: safeBase, feeBaht, totalAmount: safeBase + feeBaht };
+}
+
+/** Check if the Observatory is open (night-only: 18:30 – 05:30). Old Town itself stays open 24/7. */
+export function isObservatoryOpen(gameMinutes: number): { open: boolean; labelTh: string } {
+  const hour = ((gameMinutes % 1440) + 1440) % 1440 / 60;
+  const open = hour >= 18.5 || hour < 5.5;
+  return {
+    open,
+    labelTh: open ? 'เปิดให้ชมดาว (18:30–05:30 น.)' : 'ปิดกลางวัน • หอดูดาวเปิดเฉพาะกลางคืน (18:30–05:30 น.)',
+  };
+}
+
+/** Return Thai warning text when a zone or station service is closing within 45 in-game minutes. */
+export function getClosingSoonWarnings(
+  currentZone: ZoneId,
+  gameMinutes: number,
+  weather: WeatherType,
+): string[] {
+  const out: string[] = [];
+  const hour = ((gameMinutes % 1440) + 1440) % 1440 / 60;
+  const checkWindow = (label: string, closeHour: number) => {
+    const diffMin = Math.round((closeHour - hour) * 60);
+    if (diffMin > 0 && diffMin <= 45) {
+      out.push(`⏰ ใกล้ปิดแล้ว! ${label} จะปิดในอีก ~${diffMin} นาที`);
+    }
+  };
+
+  if (currentZone === 'morning_market') checkWindow('ตลาดกาดเช้า & สถานี', 8.5);
+  if (currentZone === 'night_market') checkWindow('ถนนคนเดิน & สถานี', 21.5);
+  if (currentZone === 'homestay') checkWindow('บริการเรือพายโฮมสเตย์', 20.0);
+  if (currentZone === 'oldtown' && isObservatoryOpen(gameMinutes).open) {
+    const diffMin = hour >= 18.5 ? Math.round(((24 - hour) + 5.5) * 60) : Math.round((5.5 - hour) * 60);
+    if (diffMin > 0 && diffMin <= 45) {
+      out.push(`⏰ หอดูดาวเวียงเหนือใกล้ปิดรอบกลางคืนแล้ว (~${diffMin} นาที)`);
+    }
+  }
+  if (weather === 'light_rain' && (currentZone === 'waterfall' || currentZone === 'mountain')) {
+    out.push('🌧️ ฝนเริ่มโปรย พื้นที่น้ำตกและดอยศักดิ์สิทธิ์อาจปิดชั่วคราว!');
+  }
+  return out;
+}
+
+/** Identify zones that require carrying/stamping the Wiang Nuea Passport. */
+export function getPassportRequirementNote(zoneId: ZoneId): string | null {
+  const notes: Partial<Record<ZoneId, string>> = {
+    mountain: '🛂 ดอยศักดิ์สิทธิ์ต้องพกพาสปอร์ตเพื่อประทับตราเข้าเขตอุทยาน',
+    waterfall: '🛂 น้ำตกผาหลวงต้องพกพาสปอร์ตเพื่อเช็กอินและรับตราประทับ',
+    oldtown: '🛂 เมืองเก่าเปิดตลอด ๒๔ ชม. • พกพาสปอร์ตสำหรับเช็กอินหอดูดาว (กลางคืน)',
+    homestay: '🛂 โฮมสเตย์ต้องแสดงพาสปอร์ตเมื่อเช็กอินที่พัก',
+  };
+  return notes[zoneId] ?? null;
+}
+
+/** Pick a deterministic-friendly Morning Market customer order from the player's placed stall items. */
+export function createMarketCustomerOrder(
+  itemIds: string[],
+  seed: number,
+): { customerNameTh: string; itemId: string; tipBaht: number } | null {
+  if (!itemIds.length) return null;
+  const names = ['แม่หลวงบัวคำ', 'อ้ายสิงห์คำ', 'น้องอิงฟ้า', 'คุณปู่สมหมาย', 'พี่กานต์ช่างไม้', 'คุณแพรว'];
+  const idx = Math.abs(Math.floor(seed)) % itemIds.length;
+  const nameIdx = Math.abs(Math.floor(seed * 7 + 3)) % names.length;
+  const tipBaht = (Math.abs(Math.floor(seed * 13)) % 3) * 10;
+  return {
+    customerNameTh: names[nameIdx],
+    itemId: itemIds[idx],
+    tipBaht,
+  };
+}
+
+function appendPaymentHistory(
+  progress: PlayerProgress,
+  entry: Omit<PaymentHistoryEntry, 'id' | 'ts'>,
+): PaymentHistoryEntry[] {
+  const rec: PaymentHistoryEntry = {
+    ...entry,
+    id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    ts: Date.now(),
+  };
+  return [rec, ...(progress.paymentHistory ?? [])].slice(0, 40);
+}
+
+/** Process a purchase using Cash (wallet), Card (+2.5% fee rounded up), or Scan QR (bank balance). */
 export function processPayment(
   progress: PlayerProgress,
   amount: number,
   method: PaymentMethod,
-): { ok: boolean; next: PlayerProgress; messageTh: string } {
-  const safeAmount = Math.max(0, Math.round(amount));
+  labelTh = 'รายการชำระเงิน',
+): { ok: boolean; next: PlayerProgress; messageTh: string; feeBaht: number; totalAmount: number } {
+  const { baseAmount, feeBaht, totalAmount } = calculatePaymentTotal(amount, method);
   const bankBalance = Math.max(0, progress.bankBalance ?? 0);
   const cardBalance = Math.max(0, progress.cardBalance ?? 0);
   const cardActive = progress.cardActive !== false;
 
-  if (safeAmount === 0) {
-    return { ok: true, next: progress, messageTh: 'ไม่มียอดชำระ' };
+  if (baseAmount === 0) {
+    return { ok: true, next: progress, messageTh: 'ไม่มียอดชำระ', feeBaht: 0, totalAmount: 0 };
   }
 
   if (method === 'cash') {
-    if (progress.baht < safeAmount) {
+    if (progress.baht < totalAmount) {
       return {
         ok: false,
         next: progress,
-        messageTh: `เงินสดไม่พอ (มี ฿${progress.baht} ต้องใช้ ฿${safeAmount})`,
+        messageTh: `เงินสดไม่พอ (มี ฿${progress.baht} ต้องใช้ ฿${totalAmount})`,
+        feeBaht: 0,
+        totalAmount,
       };
     }
     return {
       ok: true,
-      next: { ...progress, baht: progress.baht - safeAmount },
-      messageTh: `ชำระเงินสด ฿${safeAmount} สำเร็จ`,
+      next: {
+        ...progress,
+        baht: progress.baht - totalAmount,
+        paymentHistory: appendPaymentHistory(progress, { labelTh, method, baseAmount, feeBaht: 0, totalAmount }),
+      },
+      messageTh: `ชำระเงินสด ฿${totalAmount} สำเร็จ`,
+      feeBaht: 0,
+      totalAmount,
     };
   }
 
@@ -1253,33 +1403,51 @@ export function processPayment(
         ok: false,
         next: progress,
         messageTh: 'บัตรยังถูกระงับอยู่ กรุณาเปิดใช้ที่ธนาคารเวียงเหนือ',
+        feeBaht,
+        totalAmount,
       };
     }
-    if (cardBalance < safeAmount) {
+    if (cardBalance < totalAmount) {
       return {
         ok: false,
         next: progress,
-        messageTh: `ยอดในบัตรไม่พอ (มี ฿${cardBalance} ต้องใช้ ฿${safeAmount})`,
+        messageTh: `ยอดในบัตรไม่พอ (มี ฿${cardBalance} ต้องใช้ ฿${totalAmount} รวมค่าธรรมเนียม 2.5% = ฿${feeBaht})`,
+        feeBaht,
+        totalAmount,
       };
     }
     return {
       ok: true,
-      next: { ...progress, cardBalance: cardBalance - safeAmount },
-      messageTh: `ชำระผ่านบัตร ฿${safeAmount} สำเร็จ`,
+      next: {
+        ...progress,
+        cardBalance: cardBalance - totalAmount,
+        paymentHistory: appendPaymentHistory(progress, { labelTh, method, baseAmount, feeBaht, totalAmount }),
+      },
+      messageTh: `ชำระผ่านบัตร ฿${baseAmount} + ค่าธรรมเนียม ฿${feeBaht} = ฿${totalAmount} สำเร็จ`,
+      feeBaht,
+      totalAmount,
     };
   }
 
-  if (bankBalance < safeAmount) {
+  if (bankBalance < totalAmount) {
     return {
       ok: false,
       next: progress,
-      messageTh: `เงินฝากธนาคารไม่พอสแกนจ่าย (มี ฿${bankBalance} ต้องใช้ ฿${safeAmount})`,
+      messageTh: `เงินฝากธนาคารไม่พอสแกนจ่าย (มี ฿${bankBalance} ต้องใช้ ฿${totalAmount})`,
+      feeBaht: 0,
+      totalAmount,
     };
   }
   return {
     ok: true,
-    next: { ...progress, bankBalance: bankBalance - safeAmount },
-    messageTh: `สแกนจ่ายจากธนาคาร ฿${safeAmount} สำเร็จ`,
+    next: {
+      ...progress,
+      bankBalance: bankBalance - totalAmount,
+      paymentHistory: appendPaymentHistory(progress, { labelTh, method, baseAmount, feeBaht: 0, totalAmount }),
+    },
+    messageTh: `สแกนจ่ายจากธนาคาร ฿${totalAmount} สำเร็จ`,
+    feeBaht: 0,
+    totalAmount,
   };
 }
 
@@ -1396,5 +1564,184 @@ export function getPassportObjectives(progress: PlayerProgress): PassportObjecti
     },
   ];
 }
+
+/** Single Source of Truth: return ONLY quests bound to the player's check-in career (+ completed ones for display). */
+export function getActiveCareerQuests(progress: PlayerProgress): {
+  careerId: string | null;
+  careerNameTh: string;
+  careerQuests: QuestDef[];
+  otherQuests: QuestDef[];
+} {
+  const careerId = progress.checkinCareerId ?? (progress.activeCareerId !== 'unemployed' ? progress.activeCareerId : null);
+  const careerDef = careerId ? CAREERS.find((c) => c.id === careerId) : null;
+  const boundIds = new Set(careerId ? (CAREER_QUEST_MAP[careerId] ?? []) : []);
+  if (boundIds.size === 0) {
+    return {
+      careerId: null,
+      careerNameTh: 'ยังไม่ได้เลือกอาชีพเช็กอิน',
+      careerQuests: QUESTS.filter((q) => q.zone !== 'seasonal'),
+      otherQuests: [],
+    };
+  }
+  return {
+    careerId,
+    careerNameTh: careerDef?.nameTh ?? careerId ?? 'สายอาชีพเวียงเหนือ',
+    careerQuests: QUESTS.filter((q) => boundIds.has(q.id)),
+    otherQuests: QUESTS.filter((q) => q.zone !== 'seasonal' && !boundIds.has(q.id)),
+  };
+}
+
+/** Pick a flower from a flower bed into player's pickedFlowers basket. */
+export function pickFlower(
+  progress: PlayerProgress,
+  flowerId: string,
+): { ok: boolean; next: PlayerProgress; messageTh: string } {
+  const flower = FLOWER_CATALOG.find((f) => f.id === flowerId);
+  if (!flower) return { ok: false, next: progress, messageTh: 'ไม่พบดอกไม้ชนิดนี้' };
+  const prevMap = progress.pickedFlowers ?? {};
+  const count = (prevMap[flowerId] ?? 0) + 1;
+  return {
+    ok: true,
+    next: {
+      ...progress,
+      pickedFlowers: { ...prevMap, [flowerId]: count },
+      heldVisual: 'flowers',
+      playerMood: 'happy',
+    },
+    messageTh: `เก็บ "${flower.nameTh}" ได้แล้ว! (รวม ${count} ดอก • นำไปแลกของกับ NPC ได้)`,
+  };
+}
+
+/** Trade picked flowers with an NPC for Baht and a gift item. */
+export function tradeFlowersForReward(
+  progress: PlayerProgress,
+  flowerId?: string,
+): { ok: boolean; next: PlayerProgress; messageTh: string; earnedBaht: number } {
+  const cur = { ...(progress.pickedFlowers ?? {}) };
+  const targetId = flowerId ?? Object.keys(cur).find((k) => (cur[k] ?? 0) > 0);
+  if (!targetId || (cur[targetId] ?? 0) <= 0) {
+    return {
+      ok: false,
+      next: progress,
+      messageTh: 'ยังไม่มีดอกไม้ในตะกร้า! เดินไปกดเก็บที่แปลงดอกไม้ก่อนเน้อ',
+      earnedBaht: 0,
+    };
+  }
+  const flower = FLOWER_CATALOG.find((f) => f.id === targetId);
+  if (!flower) return { ok: false, next: progress, messageTh: 'ไม่พบข้อมูลดอกไม้', earnedBaht: 0 };
+
+  const qty = cur[targetId];
+  delete cur[targetId];
+  const earnedBaht = qty * flower.tradeValueBaht;
+  const nextInv = { ...progress.inventory };
+  nextInv[flower.tradeRewardItemId] = (nextInv[flower.tradeRewardItemId] ?? 0) + 1;
+  const xpRes = addPlayerXp(
+    {
+      ...progress,
+      baht: progress.baht + earnedBaht,
+      pickedFlowers: cur,
+      inventory: nextInv,
+      playerMood: 'happy',
+    },
+    20 * qty,
+  );
+  return {
+    ok: true,
+    next: xpRes.next,
+    earnedBaht,
+    messageTh: `แลก ${flower.nameTh} ${qty} ดอก รับ ฿${earnedBaht} + ของขวัญจาก NPC!`,
+  };
+}
+
+/** Collect one of the 3 lost items in the Homestay dry-land flower garden. */
+export function collectHomestayLostItem(
+  progress: PlayerProgress,
+  itemId: string,
+): { ok: boolean; next: PlayerProgress; messageTh: string; foundCount: number; totalCount: number } {
+  const item = HOMESTAY_LOST_ITEMS.find((i) => i.id === itemId);
+  if (!item) {
+    return { ok: false, next: progress, messageTh: 'ไม่พบของชิ้นนี้', foundCount: 0, totalCount: HOMESTAY_LOST_ITEMS.length };
+  }
+  const cur = progress.foundHomestayItems ?? [];
+  if (cur.includes(itemId)) {
+    return {
+      ok: false,
+      next: progress,
+      messageTh: `เก็บ "${item.nameTh}" ไปแล้ว (${cur.length}/${HOMESTAY_LOST_ITEMS.length})`,
+      foundCount: cur.length,
+      totalCount: HOMESTAY_LOST_ITEMS.length,
+    };
+  }
+  const nextFound = [...cur, itemId];
+  let next: PlayerProgress = { ...progress, foundHomestayItems: nextFound, playerMood: 'happy' };
+  if (nextFound.length >= HOMESTAY_LOST_ITEMS.length) {
+    next = recordActivityCompletion(next, 'homestay_lost_all');
+  }
+  const msg =
+    nextFound.length >= HOMESTAY_LOST_ITEMS.length
+      ? `🎉 พบ "${item.nameTh}" ครบทั้ง 3/3 ชิ้นแล้ว! กลับไปส่งให้อ้ายหนานแก้วได้เลย!`
+      : `✨ พบ "${item.nameTh}" (${nextFound.length}/${HOMESTAY_LOST_ITEMS.length}) เก็บต่ออีก ${HOMESTAY_LOST_ITEMS.length - nextFound.length} ชิ้น!`;
+  return {
+    ok: true,
+    next,
+    messageTh: msg,
+    foundCount: nextFound.length,
+    totalCount: HOMESTAY_LOST_ITEMS.length,
+  };
+}
+
+/** Discover one of the 3 Mystery Mountain Stamp Clues (replacing Auntie Oun quest). */
+export function discoverMysteryClue(
+  progress: PlayerProgress,
+  clueId: string,
+): { ok: boolean; next: PlayerProgress; messageTh: string; foundCount: number; totalCount: number } {
+  const clue = MYSTERY_MOUNTAIN_CLUES.find((c) => c.id === clueId);
+  if (!clue) {
+    return { ok: false, next: progress, messageTh: 'ไม่พบตราประทับนี้', foundCount: 0, totalCount: MYSTERY_MOUNTAIN_CLUES.length };
+  }
+  const cur = progress.mysteryCluesFound ?? [];
+  if (cur.includes(clueId)) {
+    return {
+      ok: false,
+      next: progress,
+      messageTh: `ค้นพบ "${clue.nameTh}" แล้ว (${cur.length}/${MYSTERY_MOUNTAIN_CLUES.length})`,
+      foundCount: cur.length,
+      totalCount: MYSTERY_MOUNTAIN_CLUES.length,
+    };
+  }
+  const nextFound = [...cur, clueId];
+  let next: PlayerProgress = { ...progress, mysteryCluesFound: nextFound, playerMood: 'happy' };
+  if (nextFound.length >= MYSTERY_MOUNTAIN_CLUES.length) {
+    next = recordActivityCompletion(next, 'mystery_mountain_all');
+  }
+  const msg =
+    nextFound.length >= MYSTERY_MOUNTAIN_CLUES.length
+      ? `🏔️ เก็บตราประทับลึกลับแห่งขุนเขาครบ 3/3 แล้ว! พร้อมส่งภารกิจ!`
+      : `🔎 ค้นพบ "${clue.nameTh}" (${nextFound.length}/${MYSTERY_MOUNTAIN_CLUES.length})!`;
+  return {
+    ok: true,
+    next,
+    messageTh: msg,
+    foundCount: nextFound.length,
+    totalCount: MYSTERY_MOUNTAIN_CLUES.length,
+  };
+}
+
+/** Explicit passport gate status shown before entering or stamping gated zones. */
+export function getPassportGateStatus(
+  progress: PlayerProgress,
+  zoneId: ZoneId,
+): { required: boolean; ready: boolean; messageTh: string | null } {
+  const note = getPassportRequirementNote(zoneId);
+  if (!note) return { required: false, ready: true, messageTh: null };
+  const stampCount = Object.keys(progress.passportStamps ?? {}).length;
+  const ready = stampCount > 0 || (progress.photosTaken ?? 0) > 0;
+  return {
+    required: true,
+    ready,
+    messageTh: ready ? note : `⚠️ ต้องทำภารกิจพาสปอร์ตก่อนเช็กอินสมบูรณ์ (${note})`,
+  };
+}
+
 
 

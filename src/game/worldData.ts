@@ -18,57 +18,57 @@ import {
 export const VEHICLES: VehicleDef[] = [
   {
     id: 'scooter',
-    nameTh: 'มอเตอร์ไซค์เวฟ 100 (Wave 100)',
-    descTh: 'เวฟ 100 คันเก่งคล่องตัว ขี่ลัดเลาะซอยหมู่บ้านและตลาดได้ไว พร้อมไฟหน้าสว่างยามค่ำ',
+    nameTh: 'รถซาเล้งพ่วงข้างชาวเล (Saleng)',
+    descTh: 'ซาเล้งพ่วงข้างสุดคล่องตัว ขี่เลาะชายหาด ตลาดเช้า และสวนยางสบาย แถมกันฝนแดดได้ด้วย!',
     price: 450,
-    maxSpeed: 11.5,
-    primaryColor: '#dc2626',
-    accentColor: '#f8fafc',
-    tierLabelTh: 'เริ่มต้นคุ้มค่า (Lv.1+)',
+    maxSpeed: 12.0,
+    primaryColor: '#0ea5e9',
+    accentColor: '#fbbf24',
+    tierLabelTh: 'บก • เริ่มต้นสุดคุ้ม (Lv.1+)',
     requiredLevel: 1,
   },
   {
     id: 'pickup',
-    nameTh: 'รถกระบะแค็บลุยดอย',
-    descTh: 'รถกระบะช่วงล่างแกร่ง บรรทุกของฝากจากกาดและขึ้นดอยสบาย',
+    nameTh: 'รถกระบะยกสูงขนยาง-ผลไม้',
+    descTh: 'กระบะช่วงล่างแกร่ง ลุยสวนยาง สวนทุเรียน และถนนเลียบทะเลอ่าวไทยแบบไม่หวั่นฝน!',
     price: 1800,
-    maxSpeed: 13.5,
+    maxSpeed: 14.5,
     primaryColor: '#0284c7',
-    accentColor: '#cbd5e1',
-    tierLabelTh: 'ทนทานลุยทางชัน (Lv.2+)',
+    accentColor: '#f8fafc',
+    tierLabelTh: 'บก • ลุยสวนยาง (Lv.2+)',
     requiredLevel: 2,
   },
   {
     id: 'sedan',
-    nameTh: 'รถเก๋งซีดานเมืองเหนือ',
-    descTh: 'ขับนุ่มเงียบ แอร์เย็นสบาย เหมาะขับชมย่านตึกแถวและห้างหรู',
+    nameTh: 'เรือหางยาวชาวเล (Long-Tail Boat)',
+    descTh: 'เรือหางยาวหัวเรือผูกผ้าเจ็ดสี ขับฝ่าทะเลอันดามันและป่าโกงกางข้ามน้ำได้จริง!',
     price: 3400,
-    maxSpeed: 15.2,
-    primaryColor: '#475569',
-    accentColor: '#e2e8f0',
-    tierLabelTh: 'นุ่มนวลหรูมีระดับ (Lv.3+)',
+    maxSpeed: 15.8,
+    primaryColor: '#b45309',
+    accentColor: '#2dd4bf',
+    tierLabelTh: 'น้ำ • ข้ามทะเลได้! (Lv.3+)',
     requiredLevel: 3,
   },
   {
     id: 'benz',
-    nameTh: 'รถเบนซ์หรูเวียงเหนือ',
-    descTh: 'ซีดานหรูระดับผู้บริหาร ดาวสามแฉกโดดเด่น ไฟหน้าส่องไกลชัดเจน',
+    nameTh: 'เรือสปีดโบ๊ทอันดามัน',
+    descTh: 'สปีดโบ๊ทท้องวีสีขาว-ฟ้าคราม พุ่งแหวกเกลียวคลื่นอันดามันสู่หน้าผาหินปูนสุดมันส์!',
     price: 6800,
-    maxSpeed: 17.0,
-    primaryColor: '#111827',
-    accentColor: '#e5e7eb',
-    tierLabelTh: 'หรูหราระดับพรีเมียม (Lv.4+)',
+    maxSpeed: 18.2,
+    primaryColor: '#f8fafc',
+    accentColor: '#0284c7',
+    tierLabelTh: 'น้ำ • เร็วแรงหรู (Lv.4+)',
     requiredLevel: 4,
   },
   {
     id: 'ferrari',
-    nameTh: 'รถซูเปอร์คาร์เฟอร์รารี่',
-    descTh: 'สปอร์ตแดงเพลิงความเร็วสูงที่สุดในเวียงเหนือ ไฟหน้าสว่างจ้าในคืนมืด',
+    nameTh: 'สปีดโบ๊ทซุปเปอร์จีที (Super GT)',
+    descTh: 'สปีดโบ๊ทแดงเพลิงเครื่องยนต์คู่ แรงสุดในแดนใต้! ระวังขับเร็วโดนทักว่าหัวใจจะวาย!',
     price: 12500,
-    maxSpeed: 21.0,
-    primaryColor: '#b91c1c',
+    maxSpeed: 22.0,
+    primaryColor: '#dc2626',
     accentColor: '#fbbf24',
-    tierLabelTh: 'ซูเปอร์คาร์ระดับตำนาน (Lv.5+)',
+    tierLabelTh: 'น้ำ • ตำนานความเร็ว (Lv.5+)',
     requiredLevel: 5,
   },
 ];
@@ -194,72 +194,72 @@ export const ORIGINS: Array<{
 export const ZONES: Record<ZoneId, ZoneConfig> = {
   village: {
     id: 'village',
-    nameTh: 'หมู่บ้านชนบทล้านนา',
-    subtitleTh: 'บ้านชั้นเดียวเดินเข้าได้ ครัวไม้สัก ร้านเช่าจักรยาน-เรือ วัดพื้นทองมีเซียมซี โชว์รูม+บ้านเสี่ยชัย และสถานีรถไฟ',
+    nameTh: 'ชุมชนชาวเลอ่าวอันดามัน',
+    subtitleTh: 'ฝั่งอันดามัน • ลานธรรมะธีมงานบุญ (เซียมซี & เช็กดวง) ท่าเรือหางยาว โชว์รูมรถ-เรือ และสถานี BTS ลอยฟ้า',
     closesInRain: false,
     spawnPos: [0, 14],
     housePos: [-28, -4],
     houseRotY: Math.PI / 2,
     landmarkPos: [0, -34],
-    musicMood: 'serene',
-    skyDayHex: 0x93e2ff,
-    skySunsetHex: 0xe68438,
-    skyNightHex: 0x162447,
-    fogDensity: 0.0042,
-    descriptionTh: 'หมู่บ้านหลักแห่งเวียงเหนือ บ้านชั้นเดียวเรียงตรงเชื่อมต่อด้วยถนนลาดยาง ครัวไม้สักตกแต่งครบ ร้านสะดวกซื้อกว้างมีแคชเชียร์ โชว์รูมพร้อมบ้านเสี่ยชัย และร้านเช่าจักรยาน-เรือ',
+    musicMood: 'festive',
+    skyDayHex: 0x5cc3f2,
+    skySunsetHex: 0xf98f5c,
+    skyNightHex: 0x10223d,
+    fogDensity: 0.0014,
+    descriptionTh: 'หมู่บ้านชาวเลริมทะเลอันดามัน ต้นมะพร้าวเอนลม บ้านเรือนชายเล ลานธรรมะธีมงานบุญ โชว์รูมรถซาเล้ง-เรือหางยาว-สปีดโบ๊ท และสถานี BTS อันดามัน',
   },
   waterfall: {
     id: 'waterfall',
-    nameTh: 'น้ำตกผาหลวงลี้ลับ',
-    subtitleTh: 'สถานีรถไฟน้ำตกผาหลวง น้ำตก ๓ ชั้น สะพานไม้ ลำธารว่ายน้ำชมปลา และกล้องหาย (ปิดเมื่อฝนตก)',
+    nameTh: 'เวิ้งหินปูนและถ้ำมรกตอันดามัน',
+    subtitleTh: 'ฝั่งอันดามัน • หน้าผาหินปูนสูงตระหง่าน น้ำทะเลสีเทอร์ควอยซ์ สะพานไม้ และว่ายน้ำชมปลา (ปิดเมื่อพายุฝน)',
     closesInRain: true,
     spawnPos: [4.8, 25],
     housePos: [22, 18],
     houseRotY: -Math.PI / 2,
     landmarkPos: [0, -24],
     musicMood: 'mystic',
-    skyDayHex: 0x8beeff,
-    skySunsetHex: 0xd97434,
-    skyNightHex: 0x13203d,
-    fogDensity: 0.0062,
-    descriptionTh: 'หุบผาป่าเขาสีเขียวขจี น้ำตกสายรุ้ง ลำธารเย็นว่ายน้ำได้ ศาลผูกผ้าเจ็ดสี และสถานีรถไฟน้ำตกผาหลวง (ปิดทุกครั้งเมื่อฝนตก)',
+    skyDayHex: 0x62cbf5,
+    skySunsetHex: 0xf49669,
+    skyNightHex: 0x0f253f,
+    fogDensity: 0.0016,
+    descriptionTh: 'อ่าวหินปูนน้ำใสมรกตกลางทะเลอันดามัน ว่ายน้ำมีระลอกคลื่นได้จริง ศาลเจ้าผูกผ้าเจ็ดสี และสถานี BTS ถ้ำมรกต',
   },
   mountain: {
     id: 'mountain',
-    nameTh: 'ภูเขาและดอยศักดิ์สิทธิ์',
-    subtitleTh: 'วัดใหญ่ยอดดอยพื้นทองมีเซียมซี นักรบโบราณ ถ้ำสมุนไพร ร้านของฝากใหญ่ และสถานีรถไฟยอดดอย',
+    nameTh: 'จุดชมวิวเขาตะปูอันดามัน',
+    subtitleTh: 'ฝั่งอันดามัน • ยอดผาหินปูนริมทะเล วัดยอดเขาลานธรรมะ ถ้ำสมุนไพร และสถานี BTS เขาตะปู',
     closesInRain: true,
     spawnPos: [-6, 26],
     housePos: [-26, -4],
     houseRotY: Math.PI / 2,
     landmarkPos: [14, -28],
     musicMood: 'mystic',
-    skyDayHex: 0xbae6fd,
-    skySunsetHex: 0xe6883c,
-    skyNightHex: 0x15254a,
-    fogDensity: 0.0056,
-    descriptionTh: 'ยอดดอยสีเขียวเหนือทะเลหมอก มีวัดยอดดอยพื้นทองพร้อมเซียมซี นักรบโบราณให้ประลองดาบ ถ้ำสมุนไพร และสถานีรถไฟเชื่อมทั่วเวียงเหนือ (ปิดเมื่อฝนตก)',
+    skyDayHex: 0x7fd2f7,
+    skySunsetHex: 0xf7a072,
+    skyNightHex: 0x11233e,
+    fogDensity: 0.0013,
+    descriptionTh: 'หน้าผาหินปูนและจุดชมวิวพาโนรามาเห็นทะเลอันดามันกว้างไกล วัดยอดเขา ถ้ำลับ และตราประทับแดนใต้',
   },
   oldtown: {
     id: 'oldtown',
-    nameTh: 'เมืองเก่า หอดูดาว และห้างหรูเวียงเหนือ',
-    subtitleTh: 'ตึกแถวเข้าได้ทุกหลัง หอดูดาวเมืองเก่า ห้างหรูพลาซ่าขนาดยักษ์ และสถานีรถไฟเมืองเก่า',
+    nameTh: 'ย่านชิโนโปรตุกีสเมืองใต้',
+    subtitleTh: 'ฝั่งอ่าวไทย • ตึกชิโนสีพาสเทล หอดูดาว ห้างหรูชายเล และสถานี MRT ใต้ดิน',
     closesInRain: false,
     spawnPos: [0, 22],
-    housePos: [28, -12],
+    housePos: [30, -14],
     houseRotY: -Math.PI / 2,
     landmarkPos: [0, -18],
     musicMood: 'market',
-    skyDayHex: 0xd1efff,
-    skySunsetHex: 0xe68a3d,
-    skyNightHex: 0x18274d,
-    fogDensity: 0.0046,
-    descriptionTh: 'ย่านตึกแถวชั้นเดียวเดินเข้าได้ทุกหลัง หอดูดาวชมดวงจันทร์-ดวงดาว ห้างหรูเวียงเหนือพลาซ่าขนาดใหญ่พร้อมพนักงานหรู และสถานีรถไฟเมืองเก่า',
+    skyDayHex: 0x79cbf4,
+    skySunsetHex: 0xf59b70,
+    skyNightHex: 0x142442,
+    fogDensity: 0.0014,
+    descriptionTh: 'ย่านเมืองเก่าชิโนโปรตุกีสสีสดใส ห้างพลาซ่าเมืองใต้ หอดูดาวริมชายฝั่ง และทางเชื่อม MRT ใต้ดิน',
   },
   morning_market: {
     id: 'morning_market',
-    nameTh: 'กาดเช้ากลางหมอก',
-    subtitleTh: 'เปิดบริการ 04:00 – 08:30 น. • 10 ร้านค้า แผงว่างขายของเอง และสถานีรถไฟกาดเช้า',
+    nameTh: 'ตลาดเช้าชายเลอ่าวไทย',
+    subtitleTh: 'ฝั่งอ่าวไทย • เปิด 04:00–08:30 น. ติ่มซำ โกปี้ ปลาสด แกงไตปลา และสถานี MRT ตลาดเช้า',
     openHour: 4,
     closeHour: 8.5,
     closesInRain: false,
@@ -268,16 +268,16 @@ export const ZONES: Record<ZoneId, ZoneConfig> = {
     houseRotY: 0,
     landmarkPos: [0, 0],
     musicMood: 'market',
-    skyDayHex: 0xc2e6ff,
-    skySunsetHex: 0xe38b3c,
-    skyNightHex: 0x192a4f,
-    fogDensity: 0.0068,
-    descriptionTh: 'กาดเช้าใต้แสงโคมยามสาง 04:00–08:30 น. มีแผงลอยเต็มอิ่ม โต๊ะไม้กินข้าว ห้องน้ำสาธารณะ และสถานีรถไฟกาดเช้า',
+    skyDayHex: 0x9cd6f7,
+    skySunsetHex: 0xf29f75,
+    skyNightHex: 0x162642,
+    fogDensity: 0.0017,
+    descriptionTh: 'ตลาดเช้าคึกคักริมอ่าวไทย อาหารเช้าแดนใต้รสจัดจ้าน คาเฟ่โกปี้โบราณ และสถานี MRT ใต้ดินฝั่งอ่าวไทย',
   },
   night_market: {
     id: 'night_market',
-    nameTh: 'ตลาดเย็นถนนคนเดิน',
-    subtitleTh: 'เปิดบริการ 15:00 – 21:30 น. • แสงสีหรูหรา เวทีนักร้องสด ซุ้มสอยดาว และสถานีรถไฟถนนคนเดิน',
+    nameTh: 'ตลาดนัดคนเดินและงานบุญปักษ์ใต้',
+    subtitleTh: 'ฝั่งอ่าวไทย • เปิด 15:00–21:30 น. เวทีโนรา-ดนตรีสด ชิงช้าสวรรค์ ม้าหมุน และซุ้มสอยดาว',
     openHour: 15,
     closeHour: 21.5,
     closesInRain: false,
@@ -286,43 +286,43 @@ export const ZONES: Record<ZoneId, ZoneConfig> = {
     houseRotY: -Math.PI / 2,
     landmarkPos: [0, -14],
     musicMood: 'festive',
-    skyDayHex: 0xfed7aa,
-    skySunsetHex: 0xd97336,
-    skyNightHex: 0x1c2048,
-    fogDensity: 0.0048,
-    descriptionTh: 'ถนนคนเดินยามเย็น-ค่ำ 15:00–21:30 น. โคมยี่เป็งส่องสว่าง เวทีนักร้องสด ซุ้มสอยดาวรางวัลเพียบ และสถานีรถไฟถนนคนเดิน',
+    skyDayHex: 0xf0c9de,
+    skySunsetHex: 0xf08c6b,
+    skyNightHex: 0x1b1e44,
+    fogDensity: 0.0015,
+    descriptionTh: 'งานบุญยามค่ำแห่งปักษ์ใต้ ดนตรีพื้นบ้านสนุกสนาน อาหารใต้หรอยแรงนิ ซุ้มสอยดาว และชิงช้าสวรรค์ริมทะเล',
   },
   homestay: {
     id: 'homestay',
-    nameTh: 'โฮมสเตย์กลางหุบเขาและน้ำพุร้อน',
-    subtitleTh: 'บ้านพักชั้นเดียวเดินเข้านอนได้จริง น้ำตก ไร่ชา คาเฟ่ใหญ่ บ่อน้ำแร่ และสถานีรถไฟหุบเขา',
+    nameTh: 'สวนยาง สวนผลไม้ และบ้านชาวสวน',
+    subtitleTh: 'ฝั่งอ่าวไทย • แถวต้นยางพารา ทุเรียน มังคุด คาเฟ่โกปี้ ท่าเรือ และสถานี MRT สวนยาง',
     closesInRain: false,
     spawnPos: [0, 22],
     housePos: [-20, -16],
     houseRotY: Math.PI / 2,
     landmarkPos: [14, -14],
     musicMood: 'serene',
-    skyDayHex: 0xbaf7dc,
-    skySunsetHex: 0xe6883c,
-    skyNightHex: 0x122b38,
-    fogDensity: 0.0052,
-    descriptionTh: 'รีสอร์ทโฮมสเตย์กลางหุบเขาสีเขียว มีกระท่อมไม้ชั้นเดียวเข้าพักนอนได้ทุกหลัง คาเฟ่ใหญ่กว้างขวาง บ่อน้ำพุร้อน และสถานีรถไฟหุบเขาโฮมสเตย์',
+    skyDayHex: 0x79d4ee,
+    skySunsetHex: 0xf3a37b,
+    skyNightHex: 0x10283e,
+    fogDensity: 0.0015,
+    descriptionTh: 'พื้นที่เกษตรกรรมฝั่งอ่าวไทย เต็มไปด้วยต้นยางพารา สวนทุเรียน มังคุด คาเฟ่ชาวสวน ร้านเช่าเรือ-จักรยาน และบ่อน้ำร้อน',
   },
   flower_garden: {
     id: 'flower_garden',
-    nameTh: 'สวนดอกไม้เวียงเหนือ',
-    subtitleTh: 'ทุ่งดอกคอสมอส ลาเวนเดอร์ ดาวเรือง ซุ้มกุหลาบ ศาลาชมวิวเช็กอิน และสถานีรถไฟสวนดอกไม้',
+    nameTh: 'ป่าโกงกางและเกาะปะการัง',
+    subtitleTh: 'ฝั่งอันดามัน • ป่าชายเลนรากค้ำยัน สะพานไม้ชมทะเล จุดพายเรือ และสถานี BTS โกงกาง',
     closesInRain: false,
     spawnPos: [0, 22],
     housePos: [-24, -14],
     houseRotY: Math.PI / 2,
     landmarkPos: [0, -8],
     musicMood: 'serene',
-    skyDayHex: 0xa5e8ff,
-    skySunsetHex: 0xf09250,
-    skyNightHex: 0x1a284f,
-    fogDensity: 0.004,
-    descriptionTh: 'สวนพฤกษศาสตร์และทุ่งดอกไม้หลากสีสันกลางขุนเขา มีซุ้มกุหลาบ ศาลาไม้สักกลางสระบัว มุมถ่ายภาพเช็กอินสวยๆ และสถานีรถไฟสวนดอกไม้',
+    skyDayHex: 0x6dd2f2,
+    skySunsetHex: 0xf6a481,
+    skyNightHex: 0x112a40,
+    fogDensity: 0.0014,
+    descriptionTh: 'ป่าโกงกางเขียวชอุ่มริมทะเลอันดามัน เชื่อมเกาะปะการังด้วยเรือหางยาวและสปีดโบ๊ท พร้อมสะพานไม้ถ่ายรูปสุดชิล',
   },
 };
 
@@ -380,59 +380,59 @@ export const STALLS: StallDef[] = [
   { id: 'mt_souvenir_hall', nameTh: 'ร้านของฝากใหญ่ยอดดอยเวียงเหนือ', signShortTh: 'ร้านของฝากใหญ่ยอดดอย', merchandiseKind: 'souvenir', ownerTh: 'แม่เฒ่าอาข่า', zone: 'mountain', offsetX: -12, offsetZ: 16, colorHex: '#e11d48', greetingKm: 'แวะร้านของฝากใหญ่ยอดดอยก๋อนลงเขาเน้อเจ้า! มีสตรอว์เบอร์รี ชาดอย ผ้าซิ่น และของที่ระลึกครบครัน!', itemIds: ['food_strawberry_fresh', 'herb_euang_phung', 'food_doi_coffee', 'gift_coffee_beans', 'textile_tin_jok', 'food_khao_soi_tat', 'conv_milk_carton', 'conv_herbal_balm'] },
 
   // Homestay Cafe Shop
-  { id: 'hs_cafe_shop', nameTh: 'คาเฟ่ใหญ่ & ของฝากกลางหุบเขา', signShortTh: 'คาเฟ่ใหญ่กลางหุบเขา', merchandiseKind: 'coffee', ownerTh: 'ป้าอุ่นเรือน', zone: 'homestay', offsetX: -10, offsetZ: 10, colorHex: '#059669', greetingKm: 'เชิญเดินเข้าคาเฟ่ใหญ่ริมหุบเขาได้เลยเจ้า กาแฟดริป ชาอู่หลง และขนมเหนือพร้อมเสิร์ฟ!', itemIds: ['food_doi_coffee', 'gift_coffee_beans', 'food_khao_puk_nga', 'conv_tea_bottled', 'textile_tung_sam_hang'] },
+  { id: 'hs_cafe_shop', nameTh: 'คาเฟ่ใหญ่ & ของฝากกลางหุบเขา', signShortTh: 'คาเฟ่ใหญ่กลางหุบเขา', merchandiseKind: 'coffee', ownerTh: 'อ้ายต้น', zone: 'homestay', offsetX: -10, offsetZ: 10, colorHex: '#059669', greetingKm: 'เชิญเดินเข้าคาเฟ่ใหญ่ริมหุบเขาได้เลยเจ้า กาแฟดริป ชาอู่หลง และขนมเหนือพร้อมเสิร์ฟ!', itemIds: ['food_doi_coffee', 'gift_coffee_beans', 'food_khao_puk_nga', 'conv_tea_bottled', 'textile_tung_sam_hang'] },
 
   // Flower Garden Shop
   { id: 'fg_flower_shop', nameTh: 'ร้านชาดอกไม้และของฝากสวนดอกไม้', signShortTh: 'ชาดอกไม้-ของฝากสวน', merchandiseKind: 'souvenir', ownerTh: 'แม่บัวแก้ว', zone: 'flower_garden', offsetX: -12, offsetZ: 10, colorHex: '#ec4899', greetingKm: 'แวะรับชาดอกอัญชัน น้ำผึ้งป่า และโปสการ์ดสวนดอกไม้เวียงเหนือกลับไปเป็นที่ระลึกเจ้า!', itemIds: ['food_nam_samunprai', 'food_doi_coffee', 'postcard_uncle_doi', 'amulet_malai', 'herb_euang_phung'] },
 ];
 
 export const NPCS: NpcDef[] = [
-  { id: 'npc_grandma_kham', nameTh: 'อุ้ยคำ (คุณยายปราชญ์หมู่บ้าน)', titleTh: 'ผู้เฒ่าประจำหมู่บ้านชนบท', zone: 'village', x: -11, z: -8, outfitColor: '#7c2d12', sinhColor: '#b45309', greetingKm: 'มาแล้วก๋าหลานฮัก! งามแต้ๆ วันนี้ช่วยอุ้ยจัดขันโตกหรือลองไปตำน้ำพริกที่ครกไม้สักดูเน้อเจ้า', favoriteCategory: 'food', questId: 'q_village_khantoke', miniGameTrigger: 'arrange_khantoke' },
-  { id: 'npc_weaver_noi', nameTh: 'ป้าน้อยช่างทอ', titleTh: 'ครูช่างทอผ้าบ้านทอผ้าชุมชน', zone: 'village', x: 22, z: -1, outfitColor: '#991b1b', sinhColor: '#1e3a8a', greetingKm: 'ยินดีต้อนรับเข้าบ้านทอผ้าชุมชนเจ้า! นั่งกี่ทอผ้าช่วยป้าทอซิ่นตีนจกรับเงินค่าจ้างได้เลยนา', favoriteCategory: 'textile', questId: 'q_village_weaving', miniGameTrigger: 'weave_lanna' },
-  { id: 'npc_village_monk', nameTh: 'พระอาจารย์อินตา (วัดเวียงเหนือ)', titleTh: 'พระภิกษุประจำอุโบสถ', zone: 'village', x: 0, z: -36, outfitColor: '#d97706', sinhColor: '#b45309', greetingKm: 'เจริญพรโยม เข้ามาไหว้พระประธานทองคำและเสี่ยงทายเซียมซีในวิหารใหญ่ได้ตามศรัทธาเถิด', favoriteCategory: 'amulet', isMonk: true },
-  { id: 'npc_fair_attendant', nameTh: 'น้องดาว (ซุ้มสอยดาวงานวัด)', titleTh: 'ผู้ดูแลซุ้มสอยดาว', zone: 'village', x: -16, z: -18.5, outfitColor: '#ec4899', sinhColor: '#f59e0b', greetingKm: 'มาเลยเจ้า! ซุ้มสอยดาวงานวัดเวียงเหนือ ของรางวัลเพียบเต็มชั้น สอยดาวลุ้นโชคกันเถอะนา!', favoriteCategory: 'amulet', questId: 'q_village_laab', miniGameTrigger: 'temple_fair' },
-  { id: 'npc_job_recruiter', nameTh: 'นายหน้าจัดหางานล้านนา (พ่อเลี้ยงสมชาย)', titleTh: 'สำนักงานจัดหางานประจำหมู่บ้าน', zone: 'village', x: -4, z: -12, outfitColor: '#1e3a8a', sinhColor: '#334155', greetingKm: 'สวัสดีเจ้า! ถ้าอยากสมัครงานใหม่หรือย้ายสายอาชีพ มาติดต่อที่นายหน้าได้ตลอดเลยเน้อ ขอบใจ๋หลายๆ', favoriteCategory: 'gift', isRecruiter: true },
-  { id: 'npc_mahout_chai', nameTh: 'ควาญชัยแห่งปางช้าง', titleTh: 'ผู้ดูแลปางช้างอนุรักษ์', zone: 'village', x: 31, z: -12, outfitColor: '#166534', sinhColor: '#3f6212', greetingKm: 'ช้างน้อยอารมณ์ดีขนาดเลยเจ้า ลองดีดซึงสีสะล้อกล่อมช้างดูไหมนา?', favoriteCategory: 'herb', miniGameTrigger: 'rhythm_salo_sueng' },
-  { id: 'npc_car_dealer', nameTh: 'เสี่ยชัย (เจ้าของโชว์รูมรถเวียงเหนือ)', titleTh: 'เจ้าของร้านขายรถประจำหมู่บ้าน', zone: 'village', x: 14, z: 22.5, outfitColor: '#0369a1', sinhColor: '#1e293b', greetingKm: 'ยินดีต้อนรับสู่โชว์รูมรถใหญ่เวียงเหนือครับ! มีโชว์ทั้งมอเตอร์ไซค์เวฟ 100 กระบะ เก๋ง เบนซ์ และเฟอร์รารี่!', favoriteCategory: 'gift' },
+  { id: 'npc_grandma_kham', nameTh: 'ป้าเอียด (ปราชญ์ชาวเล)', titleTh: 'ผู้เฒ่าชุมชนอันดามัน', zone: 'village', x: -11, z: -8, outfitColor: '#0284c7', sinhColor: '#b45309', greetingKm: 'ว่าไงพวกมึง! แต่ว่าวันนี้ลมทะเลดีจัง มาช่วยป้าจัดสำรับแกงไตปลากันต๊ะ!', favoriteCategory: 'food', questId: 'q_village_khantoke', miniGameTrigger: 'arrange_khantoke' },
+  { id: 'npc_weaver_noi', nameTh: 'ป้าจูผ้าปาเต๊ะ', titleTh: 'ช่างผ้าปาเต๊ะและกางเกงเล', zone: 'village', x: 22, z: -1, outfitColor: '#991b1b', sinhColor: '#0e7490', greetingKm: 'แต่ว่าผ้าปาเต๊ะผืนนี้สวยหรอยแรงนิ! นั่งทอผ้าช่วยป้าได้เลย เดี๋ยวป้าจ่ายค่าแรงให้!', favoriteCategory: 'textile', questId: 'q_village_weaving', miniGameTrigger: 'weave_lanna' },
+  { id: 'npc_village_monk', nameTh: 'หลวงพ่อคล้าย (ลานธรรมะงานบุญ)', titleTh: 'พระภิกษุประจำลานธรรมะ', zone: 'village', x: 0, z: -36, outfitColor: '#d97706', sinhColor: '#b45309', greetingKm: 'เจริญพรโยม แต่ว่าลานธรรมะวันนี้แยกชัด 2 จุด: ติ้วเซียมซี กับ เช็กดวงแหลงใต้ เข้ามาขอพรกันได้เลย', favoriteCategory: 'amulet', isMonk: true },
+  { id: 'npc_fair_attendant', nameTh: 'น้องมุก (ซุ้มสอยดาวงานบุญใต้)', titleTh: 'ผู้ดูแลซุ้มสอยดาว', zone: 'village', x: -16, z: -18.5, outfitColor: '#ec4899', sinhColor: '#f59e0b', greetingKm: 'ว่าไงพวกมึง! แต่ว่าซุ้มสอยดาววันนี้ของแรร์เพียบ หรอยแรงนิ ลองมาสอยสักดอกแล!', favoriteCategory: 'amulet', questId: 'q_village_laab', miniGameTrigger: 'temple_fair' },
+  { id: 'npc_job_recruiter', nameTh: 'บังสมชาย (จัดหางานชายเล)', titleTh: 'สำนักงานจัดหางานอันดามัน', zone: 'village', x: -4, z: -12, outfitColor: '#1e3a8a', sinhColor: '#334155', greetingKm: 'แต่ว่าอยากเปลี่ยนงานเป็นช่างเรือหรือบาริสต้าโกปี้ บอกบังได้ตลอดเลยนะน้องเหอ!', favoriteCategory: 'gift', isRecruiter: true },
+  { id: 'npc_mahout_chai', nameTh: 'ลุงเดช (ผู้ดูแลอ่าวปลาและดนตรีใต้)', titleTh: 'นักดนตรีทับ-ปี่นอก', zone: 'village', x: 31, z: -12, outfitColor: '#166534', sinhColor: '#3f6212', greetingKm: 'แต่ว่าฟังเสียงทับแล้วใจเต้นแรงนิ มาลองเล่นจังหวะรองแง็งด้วยกันต๊ะ!', favoriteCategory: 'herb', miniGameTrigger: 'rhythm_salo_sueng' },
+  { id: 'npc_car_dealer', nameTh: 'เสี่ยชัย (โชว์รูมรถซาเล้ง-เรือ-สปีดโบ๊ท)', titleTh: 'เจ้าของอู่รถและท่าเรืออันดามัน', zone: 'village', x: 14, z: 22.5, outfitColor: '#0369a1', sinhColor: '#1e293b', greetingKm: 'ว่าไงพวกมึง! แต่ว่าโชว์รูมนี้มีทั้งซาเล้ง กระบะ เรือหางยาว สปีดโบ๊ท และซุปเปอร์จีที ขับให้มันหิดน้องเหอ!', favoriteCategory: 'gift' },
 
-  // Waterfall NPCs (cozy peaceful forest & fish!)
-  { id: 'npc_ranger_phupha', nameTh: 'พี่ภูผาเจ้าหน้าที่ป่าไม้', titleTh: 'ผู้ดูแลเส้นทางน้ำตกผาหลวง', zone: 'waterfall', x: -8, z: 16, outfitColor: '#15803d', sinhColor: '#365314', greetingKm: 'ยินดีต้อนรับสู่น้ำตกผาหลวงเจ้า! น้ำใสมีปลาแหวกว่ายและศาลผูกผ้าเจ็ดสีศักดิ์สิทธิ์ ขึ้นบันไดหินชมวิวแต่ละชั้นได้เลยเน้อ', favoriteCategory: 'amulet', questId: 'q_waterfall_offerings' },
-  { id: 'npc_traveler_mai', nameTh: 'นักเดินทางไหมฟ้า', titleTh: 'ช่างภาพหลงทาง', zone: 'waterfall', x: 12, z: -2, outfitColor: '#0284c7', sinhColor: '#1e293b', greetingKm: 'ช่วยด้วยเจ้า! ฉันทำ "กล้องฟิล์มโบราณสายซิ่นสีแดงทอง" (ตัวกล้องเงิน-ดำ มีสายผ้าซิ่นสีแดงขลิบทอง) หล่นแถวทางแยกโขดหินใกล้น้ำตก ช่วยเก็บมาคืนทีนะ ขอบใจ๋หลายๆ!', favoriteCategory: 'postcard', questId: 'q_waterfall_lost' },
+  // Waterfall / Limestone Cove NPCs
+  { id: 'npc_ranger_phupha', nameTh: 'พี่เอกอุทยานอันดามัน', titleTh: 'เจ้าหน้าที่เวิ้งหินปูนและถ้ำมรกต', zone: 'waterfall', x: -8, z: 16, outfitColor: '#0f766e', sinhColor: '#365314', greetingKm: 'แต่ว่าน้ำทะเลตรงนี้ลงว่ายได้จริงนะ มีระลอกคลื่นรอบตัวเลย ระวังอย่าไปเหยียบปะการังล่ะ!', favoriteCategory: 'amulet', questId: 'q_waterfall_offerings' },
+  { id: 'npc_traveler_mai', nameTh: 'น้องฟ้า (ช่างภาพอันดามัน)', titleTh: 'ช่างภาพนักเดินทาง', zone: 'waterfall', x: 12, z: -2, outfitColor: '#0284c7', sinhColor: '#1e293b', greetingKm: 'วอย! ตาแหกแล้ว! แต่ว่าฉันทำกล้องฟิล์มหายแถวโขดหินปูนริมน้ำ ช่วยหาคืนทีนะน้องเหอ!', favoriteCategory: 'postcard', questId: 'q_waterfall_lost' },
 
-  // Mountain NPCs
-  { id: 'npc_mountain_guide', nameTh: 'พี่คำปัน (ชาวดอยนำทาง)', titleTh: 'ผู้รู้ทางถ้ำสมุนไพรดอยผาคำ', zone: 'mountain', x: -4, z: 18, outfitColor: '#0f766e', sinhColor: '#78350f', greetingKm: 'สวัสดีเจ้า! เฮาเปิดทางเข้า "ถ้ำผาคำ" หื้อแล้วนะ เดินเข้าไปเก็บ "บัวหิมะถ้ำผาคำ" ในถ้ำเพียงรอบเดียวได้เลย บ่ต้องรดน้ำเลยเจ้า!', favoriteCategory: 'herb', questId: 'q_mountain_herbs' },
-  { id: 'npc_hill_shaman', nameTh: 'พ่อหมอเล่าซาง', titleTh: 'ปราชญ์ชนเผ่าบนดอย', zone: 'mountain', x: -14, z: 8, outfitColor: '#111827', sinhColor: '#dc2626', greetingKm: 'ยินดีต้อนรับสู่ดอยศักดิ์สิทธิ์เจ้า จงพูดความจริงเสมอเมื่อผ่านเมืองลับแลนะ', favoriteCategory: 'herb', questId: 'q_mountain_laplae', miniGameTrigger: 'brew_herbs' },
-  { id: 'npc_mountain_monk', nameTh: 'พระธุดงค์ยอดดอย', titleTh: 'พระภิกษุประจำวัดยอดดอย', zone: 'mountain', x: 14, z: -27, outfitColor: '#d97706', sinhColor: '#92400e', greetingKm: 'สาธุโยม ขึ้นมาถึงวัดยอดดอยได้ด้วยความเพียร จงรักษาศีลและสัจจะไว้เสมอเถิด', favoriteCategory: 'amulet', isMonk: true },
-  { id: 'npc_ancient_guardian', nameTh: 'ขุนศึกคำรณ (นักรบโบราณชุดเหนือแท้)', titleTh: 'ผู้พิทักษ์วัดยอดดอย', zone: 'mountain', x: 18, z: -21, outfitColor: '#b91c1c', sinhColor: '#1e293b', greetingKm: 'ฮ่าๆ! เจ้ากล้าขึ้นมาถึงลานวัดยอดดอยรึ จงรับดาบไม้มาประลองฝีมือกับข้านักรบโบราณล้านนาดูซิ!', favoriteCategory: 'amulet', questId: 'q_mountain_warrior', miniGameTrigger: 'warrior_duel' },
+  // Mountain / James Bond Rock Viewpoint NPCs
+  { id: 'npc_mountain_guide', nameTh: 'พี่บ่าวดำ (คนนำทางเขาตะปู)', titleTh: 'ไกด์จุดชมวิวเขาตะปู', zone: 'mountain', x: -4, z: 18, outfitColor: '#0f766e', sinhColor: '#78350f', greetingKm: 'แต่ว่าขึ้นยอดเขาตะปูแล้วเห็นทะเลอันดามันชัดแจ๋วเลยนะ ลองแวะเข้าถ้ำเก็บสมุนไพรดูต๊ะ!', favoriteCategory: 'herb', questId: 'q_mountain_herbs' },
+  { id: 'npc_hill_shaman', nameTh: 'หมอเฒ่าคง (ปราชญ์สมุนไพรใต้)', titleTh: 'หมอยาพื้นบ้านแดนใต้', zone: 'mountain', x: -14, z: 8, outfitColor: '#111827', sinhColor: '#dc2626', greetingKm: 'แต่ว่าขมิ้นชันและตะไคร้บนนี้ดีจัดเลย มาช่วยหมอปรุงยาแก้ลมทะเลกัน!', favoriteCategory: 'herb', questId: 'q_mountain_laplae', miniGameTrigger: 'brew_herbs' },
+  { id: 'npc_mountain_monk', nameTh: 'หลวงตาโชติ (วัดยอดเขาตะปู)', titleTh: 'พระภิกษุประจำลานธรรมะยอดผา', zone: 'mountain', x: 14, z: -27, outfitColor: '#d97706', sinhColor: '#92400e', greetingKm: 'สาธุโยม แต่ว่าลมแรงขนาดนี้ก็อย่าลืมทำบุญและเช็กดวงด้วยใจสงบนะ', favoriteCategory: 'amulet', isMonk: true },
+  { id: 'npc_ancient_guardian', nameTh: 'ขุนศึกปักษ์ใต้ (ผู้พิทักษ์ผา)', titleTh: 'นักรบโบราณทะเลใต้', zone: 'mountain', x: 18, z: -21, outfitColor: '#b91c1c', sinhColor: '#1e293b', greetingKm: 'แต่ว่าเจ้าใจถึงพอจะขึ้นมายอดผาเชียวรึ! มาลองประลองดาบไม้กับข้าแล!', favoriteCategory: 'amulet', questId: 'q_mountain_warrior', miniGameTrigger: 'warrior_duel' },
 
-  // Old Town NPCs
-  { id: 'npc_guild_master', nameTh: 'ท่านขุนกานต์', titleTh: 'นายกสมาคมเมืองเก่า', zone: 'oldtown', x: -6, z: -2, outfitColor: '#78350f', sinhColor: '#1e293b', greetingKm: 'ตึกแถวเก่ามีตู้เซฟโบราณ วิทยุชุมชน และห้างหรูเวียงเหนือพลาซ่าด้านหลังโน้นเดินเข้าไปช็อปได้เลยนา', favoriteCategory: 'gift', questId: 'q_oldtown_safe', miniGameTrigger: 'crack_safe' },
-  { id: 'npc_oldtown_recruiter', nameTh: 'นายหน้าจัดหางานเมืองเก่า (คุณวิภา)', titleTh: 'ศูนย์จัดหางานตึกแถว', zone: 'oldtown', x: 6, z: -2, outfitColor: '#7c3aed', sinhColor: '#1e293b', greetingKm: 'อยากเปลี่ยนอาชีพในเวียงเหนือใช่ไหมเจ้า? เลือกอาชีพใหม่ที่ต้องการกับนายหน้าตรงนี้ได้เลย!', favoriteCategory: 'gift', isRecruiter: true },
-  { id: 'npc_radio_artisan', nameTh: 'ช่างต้อมวิทยุโบราณ', titleTh: 'ช่างซ่อมประจำหอนาฬิกา', zone: 'oldtown', x: 10, z: 6, outfitColor: '#0369a1', sinhColor: '#334155', greetingKm: 'ช่วยซ่อมคลื่นวิทยุสื่อสารชุมชนด้วยกันนะครับ!', favoriteCategory: 'tool', questId: 'q_oldtown_radio', miniGameTrigger: 'repair_radio' },
+  // Old Town / Sino-Portuguese NPCs
+  { id: 'npc_guild_master', nameTh: 'โกฮง (เถ้าแก่ชิโนโปรตุกีส)', titleTh: 'ประธานสมาคมเมืองเก่าใต้', zone: 'oldtown', x: -6, z: -2, outfitColor: '#78350f', sinhColor: '#1e293b', greetingKm: 'ว่าไงพวกมึง! แต่ว่าตึกชิโนเมืองนี้มีทั้งตู้เซฟเก่า ห้างหรูชายเล และสถานี MRT ใต้ดิน!', favoriteCategory: 'gift', questId: 'q_oldtown_safe', miniGameTrigger: 'crack_safe' },
+  { id: 'npc_oldtown_recruiter', nameTh: 'เจ๊นก (จัดหางานเมืองใต้)', titleTh: 'ศูนย์จัดหางานฝั่งอ่าวไทย', zone: 'oldtown', x: 6, z: -2, outfitColor: '#7c3aed', sinhColor: '#1e293b', greetingKm: 'แต่ว่าอยากหางานใหม่ฝั่งอ่าวไทยใช่ไหม มาคุยกับเจ๊ได้เลย เงินดีจัด!', favoriteCategory: 'gift', isRecruiter: true },
+  { id: 'npc_radio_artisan', nameTh: 'ช่างเอ๋ (ซ่อมวิทยุเรือประมง)', titleTh: 'ช่างเทคนิคประจำหอนาฬิกา', zone: 'oldtown', x: 10, z: 6, outfitColor: '#0369a1', sinhColor: '#334155', greetingKm: 'แต่ว่าคลื่นวิทยุทะเลมันซ่าเหลือเกิน มาช่วยช่างจูนหน่อยนะน้องเหอ!', favoriteCategory: 'tool', questId: 'q_oldtown_radio', miniGameTrigger: 'repair_radio' },
 
   // Night Market Singer & MC
-  { id: 'npc_night_mc', nameTh: 'โฆษกหนุ่มงานถนนคนเดิน', titleTh: 'พิธีกรเวทีถนนคนเดิน', zone: 'night_market', x: -3, z: 5, outfitColor: '#be185d', sinhColor: '#4c1d95', greetingKm: 'คืนนี้มีเวทีนักร้องเพลงเหนือสดๆ แถมเปิดรับสมัครนักร้องชิงรางวัลด้วยเน้อ ลองไปสมัครหน้าเวทีเลย!', favoriteCategory: 'food', miniGameTrigger: 'rhythm_salo_sueng' },
-  { id: 'npc_night_singer', nameTh: 'น้องเอื้อย (นักร้องเพลงเหนือ & กรรมการรับสมัคร)', titleTh: 'นักร้องประจำเวทีถนนคนเดิน', zone: 'night_market', x: 0, z: -13.7, outfitColor: '#db2777', sinhColor: '#fbbf24', greetingKm: 'สวัสดีเจ้า! สนใจขึ้นเวทีออดิชั่นเป็นนักร้องเวียงเหนือไหมเจ้า ร้องจบรับค่าตัวทันทีเลยนา!', favoriteCategory: 'food', miniGameTrigger: 'singer_audition' },
+  { id: 'npc_night_mc', nameTh: 'พี่เบิ้ม (พิธีกรงานบุญปักษ์ใต้)', titleTh: 'โฆษกเวทีโนรา-ดนตรีสด', zone: 'night_market', x: -3, z: 5, outfitColor: '#be185d', sinhColor: '#4c1d95', greetingKm: 'ว่าไงพวกมึง! แต่ว่าคืนนี้เพลงใต้มันส์โคตร มาฟังสดหรือขึ้นเวทีได้เลย!', favoriteCategory: 'food', miniGameTrigger: 'rhythm_salo_sueng' },
+  { id: 'npc_night_singer', nameTh: 'น้องทราย (นักร้องแดนใต้)', titleTh: 'นักร้องประจำงานบุญปักษ์ใต้', zone: 'night_market', x: 0, z: -13.7, outfitColor: '#db2777', sinhColor: '#fbbf24', greetingKm: 'แต่ว่าเสียงดีขนาดนี้ สนใจขึ้นมาร้องเพลงแหลงใต้รับค่าตัวหน้าเวทีไหมล่ะ!', favoriteCategory: 'food', miniGameTrigger: 'singer_audition' },
 
-  // Homestay Host, Barista & Resort Guest
-  { id: 'npc_homestay_aunt', nameTh: 'ป้าอุ่นเรือนโฮมสเตย์', titleTh: 'เจ้าของรีสอร์ทกระท่อมไม้และคาเฟ่ ๒ ชั้น', zone: 'homestay', x: -4, z: 4, outfitColor: '#047857', sinhColor: '#713f12', greetingKm: 'ยินดีต้อนรับสู่รีสอร์ทโฮมสเตย์เจ้า! ก่อนทำสำรับขันโตกต้อนรับแขก อย่าลืมไปซื้อวัตถุดิบจริงจากตลาด (ข้าวเหนียว พริกหนุ่ม มะเขือส้ม) มาให้ครบก่อนเน้อ!', favoriteCategory: 'gift', questId: 'q_homestay_host', miniGameTrigger: 'arrange_khantoke' },
-  { id: 'npc_homestay_barista', nameTh: 'อ้ายต้น (บาริสต้าคาเฟ่ ๒ ชั้น)', titleTh: 'บาริสต้าดริปกาแฟดอย', zone: 'homestay', x: -11.4, z: 7.8, outfitColor: '#78350f', sinhColor: '#064e3b', greetingKm: 'กาแฟดริปอาราบิก้าคั่วกลางหอมๆ ขึ้นชั้น ๒ ไปชมวิวหุบเขาได้เลยครับ!', favoriteCategory: 'gift', miniGameTrigger: 'rhythm_salo_sueng' },
-  { id: 'npc_homestay_guest', nameTh: 'คุณนิภา (แขกพักผ่อนบ่อน้ำพุร้อน)', titleTh: 'นักท่องเที่ยวชมทะเลหมอก', zone: 'homestay', x: 10.5, z: -11.5, outfitColor: '#e11d48', sinhColor: '#1e3a8a', greetingKm: 'อากาศบนนี้สดชื่นมากเลยค่ะ แช่บ่อน้ำพุร้อนแล้วจิบชามันฟินที่สุดเลย!', favoriteCategory: 'food' },
-  { id: 'npc_homestay_guest2', nameTh: 'คุณบอมบ์ (นักท่องเที่ยวสายกาแฟ)', titleTh: 'แขกเข้าพักโฮมสเตย์', zone: 'homestay', x: -6.5, z: 9.5, outfitColor: '#0284c7', sinhColor: '#334155', greetingKm: 'คาเฟ่ที่นี่เข้าออกง่าย วิวสวย แถมกระท่อมไม้พักสบายมากๆ เลยครับ!', favoriteCategory: 'food' },
+  // Homestay / Rubber Plantation & Fruit Orchard NPCs
+  { id: 'npc_homestay_manager', nameTh: 'ลุงดำ (เจ้าของสวนยางและทุเรียน)', titleTh: 'ผู้ดูแลบ้านชาวสวนฝั่งอ่าวไทย', zone: 'homestay', x: -4, z: 4, outfitColor: '#047857', sinhColor: '#713f12', greetingKm: 'ว่าไงพวกมึง! แต่ว่าปีนี้ทุเรียนกับมังคุดดกจัด ของแขกหายไป 3 ชิ้นแถวสวนยาง ช่วยลุงหาหน่อยนะ!', favoriteCategory: 'gift', questId: 'q_homestay_lost_items' },
+  { id: 'npc_homestay_barista', nameTh: 'พี่ต้น (คาเฟ่โกปี้ชาวสวน)', titleTh: 'บาริสต้าโกปี้ใต้', zone: 'homestay', x: -11.4, z: 7.8, outfitColor: '#78350f', sinhColor: '#064e3b', greetingKm: 'แต่ว่ากาแฟโกปี้ร้อนๆ จิบคู่ขนมใต้ตอนฝนตกนี่หรอยแรงนิ!', favoriteCategory: 'gift', miniGameTrigger: 'rhythm_salo_sueng' },
+  { id: 'npc_homestay_guest', nameTh: 'คุณนิภา (นักท่องเที่ยวฝั่งอ่าวไทย)', titleTh: 'แขกพักสวนผลไม้', zone: 'homestay', x: 10.5, z: -11.5, outfitColor: '#e11d48', sinhColor: '#1e3a8a', greetingKm: 'แต่ว่าลมฝนพัดเย็นสบายมากค่ะ แช่น้ำร้อนแล้วนั่งชิมมังคุดฟินสุดๆ!', favoriteCategory: 'food' },
+  { id: 'npc_homestay_guest2', nameTh: 'คุณบอมบ์ (สายโกปี้และทุเรียน)', titleTh: 'แขกบ้านชาวสวน', zone: 'homestay', x: -6.5, z: 9.5, outfitColor: '#0284c7', sinhColor: '#334155', greetingKm: 'แต่ว่าสวนยางที่นี่ร่มรื่นมากครับ นั่งจิบโกปี้ตอนฝนแปดแดดสี่คือที่สุด!', favoriteCategory: 'food' },
 
   // Convenience Store Cashier (Village)
-  { id: 'npc_conv_cashier', nameTh: 'น้องเมย์ (แคชเชียร์สะดวกซื้อ)', titleTh: 'พนักงานเวียงเหนือมาร์ท ๒๔ ชม.', zone: 'village', x: -16.8, z: 22.8, outfitColor: '#059669', sinhColor: '#f8fafc', greetingKm: 'สวัสดีเจ้า! เวียงเหนือมาร์ทขยายร้านใหม่กว้างขวาง เดินหยิบขนม น้ำเย็น ของใช้ หรือมาคิดเงินกับเมย์ได้เลยนะคะ!', favoriteCategory: 'food', stallId: 'vl_convenience' },
+  { id: 'npc_conv_cashier', nameTh: 'น้องเมย์ (มินิมาร์ทชาวเล ๒๔ ชม.)', titleTh: 'พนักงานมินิมาร์ทอันดามัน', zone: 'village', x: -16.8, z: 22.8, outfitColor: '#059669', sinhColor: '#f8fafc', greetingKm: 'แต่ว่าฝนจะตกแดดจะออกร้านก็เปิด 24 ชม. นะจ๊ะ ขนม น้ำเย็น เสื้อกันฝนครบ!', favoriteCategory: 'food', stallId: 'vl_convenience' },
 
-  // Bike & Boat Rental Shop Clerk (Village Riverside)
-  { id: 'npc_bike_clerk', nameTh: 'ลุงสมพงษ์ (ร้านเช่าจักรยาน & เรือ)', titleTh: 'เจ้าของร้านเช่าจักรยาน ๒๔ ชม. & เรือพาย', zone: 'village', x: -10.5, z: 8.5, outfitColor: '#0e7490', sinhColor: '#1e293b', greetingKm: 'จักรยานเช่าเปิด ๒๔ ชม. แต่เรือพายเปิด 06:00–20:00 น. เน้อ! ก่อนปล่อยเช่าอย่าลืมเติมลมยางเช็กเบรก และล้างโคลนถ้าขี่เลอะมานา!', favoriteCategory: 'gift' },
+  // Bike & Boat Rental Shop Clerk
+  { id: 'npc_bike_clerk', nameTh: 'ลุงสมพงษ์ (ท่าเช่าเรือหางยาว & จักรยาน)', titleTh: 'เจ้าของท่าเรืออันดามัน', zone: 'village', x: -10.5, z: 8.5, outfitColor: '#0e7490', sinhColor: '#1e293b', greetingKm: 'แต่ว่าอย่าเดินลงน้ำเปล่านะน้องเหอ เดี๋ยวเปียกหมด! เช่าเรือหางยาวหรือจักรยานที่นี่ได้ตลอดเลย!', favoriteCategory: 'gift' },
 
   // Luxury Mall Salespeople (Oldtown Grand Plaza)
-  { id: 'npc_mall_alice', nameTh: 'มาดามอลิซ (บูติกแฟชั่นหรู)', titleTh: 'พนักงานขายโซนแฟชั่นห้างหรู', zone: 'oldtown', x: -11.5, z: -29.5, outfitColor: '#be185d', sinhColor: '#1e1b4b', greetingKm: 'ยินดีต้อนรับสู่บูติกแฟชั่นหรูเวียงเหนือพลาซ่าค่ะ! ลองเลือกวูล์ฟคัท ชุดผ้าไหม และแว่นวินเทจระดับพรีเมียมได้เลยนะคะ', favoriteCategory: 'textile', stallId: 'ot_mall_fashion' },
-  { id: 'npc_mall_chef', nameTh: 'เชฟภัทร (ภัตตาคารขันโตกหลวง)', titleTh: 'เชฟใหญ่ประจำห้างหรู', zone: 'oldtown', x: 0, z: -32.0, outfitColor: '#f8fafc', sinhColor: '#78350f', greetingKm: 'ขอเชิญชิมขันโตกหลวง ข้าวซอย และลาบคั่วสูตรเชฟในภัตตาคารหรูประจำห้างครับ!', favoriteCategory: 'food', stallId: 'ot_mall_restaurant' },
-  { id: 'npc_mall_pakin', nameTh: 'คุณภาคิน (ไลฟ์สไตล์หรู)', titleTh: 'ที่ปรึกษาของแต่งบ้านพรีเมียม', zone: 'oldtown', x: 11.5, z: -29.5, outfitColor: '#4c1d95', sinhColor: '#0f172a', greetingKm: 'เครื่องเงิน กาแฟดอย และของฝากสุดหรู พร้อมบริการห่อของขวัญในห้างหรูเวียงเหนือพลาซ่าครับ!', favoriteCategory: 'gift', stallId: 'ot_mall_lifestyle' },
+  { id: 'npc_mall_alice', nameTh: 'มาดามอลิซ (แฟชั่นพลาซ่าเมืองใต้)', titleTh: 'บูติกเสื้อผ้าชายเล', zone: 'oldtown', x: -11.5, z: -29.5, outfitColor: '#be185d', sinhColor: '#1e1b4b', greetingKm: 'แต่ว่ากางเกงเล ผ้าขาวม้า และช้างดาวคอลเล็กชันใหม่เข้ามาแล้วนะจ๊ะ สวยแทร่!', favoriteCategory: 'textile', stallId: 'ot_mall_fashion' },
+  { id: 'npc_mall_chef', nameTh: 'เชฟภัทร (ภัตตาคารอาหารใต้)', titleTh: 'เชฟใหญ่ประจำห้าง', zone: 'oldtown', x: 0, z: -32.0, outfitColor: '#f8fafc', sinhColor: '#78350f', greetingKm: 'แต่ว่าแกงไตปลา คั่วกลิ้ง และสะตอผัดกะปิกุ้งร้านเราหรอยแรงนิ เชิญชิมได้เลยครับ!', favoriteCategory: 'food', stallId: 'ot_mall_restaurant' },
+  { id: 'npc_mall_pakin', nameTh: 'คุณภาคิน (ของฝากปักษ์ใต้พรีเมียม)', titleTh: 'โซนไลฟ์สไตล์ชายเล', zone: 'oldtown', x: 11.5, z: -29.5, outfitColor: '#4c1d95', sinhColor: '#0f172a', greetingKm: 'แต่ว่าของฝากแดนใต้แท้ๆ ต้องอันนี้แหละของแทร่ ห่อสวยพร้อมส่งทั่วประเทศ!', favoriteCategory: 'gift', stallId: 'ot_mall_lifestyle' },
 
-  // Flower Garden Botanist
-  { id: 'npc_garden_keeper', nameTh: 'แม่บัวแก้ว (ผู้ดูแลสวนดอกไม้)', titleTh: 'นักพฤกษศาสตร์สวนดอกไม้เวียงเหนือ', zone: 'flower_garden', x: 6.5, z: 4.5, outfitColor: '#db2777', sinhColor: '#065f46', greetingKm: 'ยินดีต้อนรับสู่สวนดอกไม้เวียงเหนือเจ้า! เดินไปถ่ายรูปเช็กอินที่ซุ้มกุหลาบหรือศาลาไม้สักกลางสระบัวได้เลยนา!', favoriteCategory: 'herb' },
+  // Mangrove & Coral Island Keeper
+  { id: 'npc_garden_keeper', nameTh: 'ป้าบัวแก้ว (ผู้ดูแลป่าโกงกาง)', titleTh: 'นักอนุรักษ์ป่าชายเลนอันดามัน', zone: 'flower_garden', x: 6.5, z: 4.5, outfitColor: '#0d9488', sinhColor: '#065f46', greetingKm: 'แต่ว่าป่าโกงกางตรงนี้เป็นที่อนุบาลปลาทะเลนะน้องเหอ เดินบนสะพานไม้ถ่ายรูปสวยแรงนิ!', favoriteCategory: 'herb' },
 ];
 
 export const QUESTS: QuestDef[] = [
@@ -554,16 +554,27 @@ export const QUESTS: QuestDef[] = [
     requiredActivities: ['minigame_repair_radio'],
   },
   {
-    id: 'q_homestay_host',
-    titleTh: 'ซื้อวัตถุดิบจากตลาดมาจัดจานขันโตกโฮมสเตย์',
-    descriptionTh: 'ต้องแวะซื้อวัตถุดิบจริงจากตลาด (ข้าวเหนียวเขี้ยวงู, พริกหนุ่มสด, มะเขือส้มดอย) ให้ครบก่อน จึงจะจัดสำรับต้อนรับแขกได้!',
+    id: 'q_homestay_lost_items',
+    titleTh: 'เควสช่วยหาของหายในโฮมสเตย์สวนดอกไม้ (3 ชิ้น)',
+    descriptionTh: 'อ้ายหนานแก้วแจ้งว่ามีของที่ระลึกของแขกหล่นหาย 3 ชิ้นบนลานแห้งรอบสวนดอกไม้โฮมสเตย์ ออกตามหาตามคำใบ้และนำมาคืนให้ครบ!',
     zone: 'homestay',
     rewardBaht: 520,
-    rewardItemId: 'food_doi_coffee',
+    rewardItemId: 'gift_coffee_beans',
     loreEntryId: 'lore_homestay_valley',
-    stepsTh: ['ซื้อข้าวเหนียวเขี้ยวงู พริกหนุ่มสด และมะเขือส้มดอย จากตลาดกาดเช้า/ถนนคนเดิน', 'กลับมาจัดสำรับขันโตกกับป้าอุ่นเรือนที่โฮมสเตย์'],
-    requiredItems: ['ing_sticky_rice', 'ing_prik_num', 'ing_tomato_doi'],
-    requiredActivities: ['minigame_arrange_khantoke'],
+    stepsTh: ['ตามหา "ผ้าพันคอไหม" ข้างแปลงลาเวนเดอร์โฮมสเตย์', 'ตามหา "เข็มกลัดดอกเอื้อง" ข้างลานร้านเช่าจักรยาน', 'ตามหา "สมุดบันทึกการเดินทาง" ข้างศาลาสระบัว/สวนดอกไม้บนดินแห้ง', 'รายงานอ้ายหนานแก้วเพื่อรับรางวัล'],
+    requiredActivities: ['homestay_lost_all'],
+  },
+  {
+    id: 'q_mountain_mystery_stamps',
+    titleTh: 'ภารกิจตามหาตราประทับลึกลับแห่งขุนเขา',
+    descriptionTh: 'สำรวจเส้นทางคดเคี้ยวบนดอยศักดิ์สิทธิ์เพื่อไขปริศนาและเก็บตราประทับหินโบราณครบทั้ง 3 จุดบนภูเขา',
+    zone: 'mountain',
+    rewardBaht: 750,
+    rewardItemId: 'amulet_spirit_sword',
+    trophyId: 'trophy_mountain_warrior',
+    loreEntryId: 'lore_mountain_laplae',
+    stepsTh: ['ค้นหาตราประทับที่ 1: เสาหินสายหมอกช่วงต้นทางขึ้นดอย', 'ค้นหาตราประทับที่ 2: ลานแท่นบูชาโค้งกลางเขา', 'ค้นหาตราประทับที่ 3: จุดชมวิวยอดดอยเหนือเมฆ'],
+    requiredActivities: ['mystery_mountain_all'],
   },
   // Seasonal Quests
   {
@@ -639,111 +650,111 @@ export const LORE_ENTRIES: LoreEntry[] = [
   { id: 'lore_season_yipeng', titleTh: 'ยี่เป็งและเทศน์ตั้งธรรมหลวง', storyTh: 'ค่ำคืนเพ็ญเดือนยี่ที่ท้องฟ้าสว่างไสวด้วยโคมลอยนับพันดวง พร้อมเสียงสวดมนต์ตั้งธรรมหลวงอันสงบเย็น', zone: 'seasonal' },
 ];
 
-// Simplified Northern Lanna Railway Network — 3 Clean Travel Hub Names!
+// Southern Coastal BTS (Elevated • Andaman) & MRT (Underground • Gulf of Thailand) Transit Network
 export const TRAIN_STATIONS: Record<ZoneId, TrainStationDef> = {
   village: {
     zoneId: 'village',
-    stationNameTh: 'สถานีเวียงเก่า',
-    shortNameTh: 'เวียงเก่า',
+    stationNameTh: 'สถานี BTS อันดามัน (ลอยฟ้า)',
+    shortNameTh: 'BTS อันดามัน',
     platformX: 0,
     platformZ: 31,
     trackAxis: 'x',
     trackOffset: 35.5,
     rotY: Math.PI,
-    lineColorHex: '#dc2626',
+    lineColorHex: '#0284c7',
     fareBaht: 0,
-    descriptionTh: 'ชุมทางเมืองเก่าและหมู่บ้านล้านนา เชื่อมวัดพื้นทอง ตึกแถวเก่า และห้างหรูเวียงเหนือ',
+    descriptionTh: 'รถไฟฟ้า BTS ลอยฟ้าสายอันดามัน เชื่อมชุมชนชาวเล ลานธรรมะงานบุญ ท่าเรือ และฝั่งอ่าวไทย',
   },
   oldtown: {
     zoneId: 'oldtown',
-    stationNameTh: 'สถานีเวียงเก่า',
-    shortNameTh: 'เวียงเก่า',
+    stationNameTh: 'สถานี MRT ชิโนใต้ (ใต้ดิน)',
+    shortNameTh: 'MRT ชิโนใต้',
     platformX: 0,
     platformZ: 31,
     trackAxis: 'x',
     trackOffset: 35.5,
     rotY: Math.PI,
-    lineColorHex: '#dc2626',
+    lineColorHex: '#0f766e',
     fareBaht: 15,
-    descriptionTh: 'จุดจอดฝั่งย่านตึกแถวเก่า ห้องสมุด โรงน้ำชา ร้านกล้องฟิล์ม หอดูดาว และห้างหรู',
+    descriptionTh: 'รถไฟใต้ดิน MRT สายอ่าวไทย ย่านชิโนโปรตุกีส หอดูดาว และห้างพลาซ่าเมืองใต้',
   },
   homestay: {
     zoneId: 'homestay',
-    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
-    shortNameTh: 'โฮมสเตย์ริมน้ำ',
+    stationNameTh: 'สถานี MRT สวนยางอ่าวไทย (ใต้ดิน)',
+    shortNameTh: 'MRT สวนยาง',
     platformX: 0,
     platformZ: 29,
     trackAxis: 'x',
     trackOffset: 33.5,
     rotY: Math.PI,
-    lineColorHex: '#0d9488',
+    lineColorHex: '#0f766e',
     fareBaht: 20,
-    descriptionTh: 'ชุมทางโฮมสเตย์ริมน้ำ ใกล้ร้านเช่าจักรยาน-เรือพาย สวนดอกไม้ และบ่อน้ำพุร้อน',
+    descriptionTh: 'ทางออก MRT สู่สวนยางพารา สวนทุเรียน มังคุด และคาเฟ่โกปี้ฝั่งอ่าวไทย',
   },
   morning_market: {
     zoneId: 'morning_market',
-    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
-    shortNameTh: 'โฮมสเตย์ริมน้ำ',
+    stationNameTh: 'สถานี MRT ตลาดเช้าชายเล (ใต้ดิน)',
+    shortNameTh: 'MRT ตลาดเช้า',
     platformX: 0,
     platformZ: 30,
     trackAxis: 'x',
     trackOffset: 34.5,
     rotY: Math.PI,
-    lineColorHex: '#0d9488',
+    lineColorHex: '#0f766e',
     fareBaht: 15,
-    descriptionTh: 'จุดจอดสายกาดเช้ากลางหมอก (04:00–08:30 น.) ข้างลำน้ำและเรือนแพ',
+    descriptionTh: 'จุดจอดฝั่งอ่าวไทยใกล้ตลาดเช้าติ่มซำ-โกปี้ (04:00–08:30 น.)',
   },
   night_market: {
     zoneId: 'night_market',
-    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
-    shortNameTh: 'โฮมสเตย์ริมน้ำ',
+    stationNameTh: 'สถานี MRT งานบุญปักษ์ใต้ (ใต้ดิน)',
+    shortNameTh: 'MRT งานบุญใต้',
     platformX: 0,
     platformZ: 31,
     trackAxis: 'x',
     trackOffset: 35.5,
     rotY: Math.PI,
-    lineColorHex: '#0d9488',
+    lineColorHex: '#0f766e',
     fareBaht: 20,
-    descriptionTh: 'จุดจอดสายถนนคนเดินยามค่ำ (15:00–21:30 น.) โคมยี่เป็งและเวทีดนตรีสด',
+    descriptionTh: 'จุดจอดฝั่งอ่าวไทยสู่ตลาดนัดคนเดิน เวทีโนรา ชิงช้าสวรรค์ และซุ้มสอยดาว',
   },
   mountain: {
     zoneId: 'mountain',
-    stationNameTh: 'สถานีดอยหมอก',
-    shortNameTh: 'ดอยหมอก',
+    stationNameTh: 'สถานี BTS เขาตะปู (ลอยฟ้า)',
+    shortNameTh: 'BTS เขาตะปู',
     platformX: 6,
     platformZ: 30,
     trackAxis: 'x',
     trackOffset: 34.5,
     rotY: Math.PI,
-    lineColorHex: '#059669',
+    lineColorHex: '#0284c7',
     fareBaht: 30,
-    descriptionTh: 'สถานีบนยอดดอยทะเลหมอก ใกล้วัดยอดดอย ถ้ำผาคำ และลานขุนศึกคำรณ (ปิดเมื่อฝนตก)',
+    descriptionTh: 'จุดจอดลอยฟ้าวิวผาหินปูนและวัดยอดเขาอันดามัน (ปิดเมื่อพายุฝน)',
   },
   waterfall: {
     zoneId: 'waterfall',
-    stationNameTh: 'สถานีดอยหมอก',
-    shortNameTh: 'ดอยหมอก',
+    stationNameTh: 'สถานี BTS ถ้ำมรกต (ลอยฟ้า)',
+    shortNameTh: 'BTS ถ้ำมรกต',
     platformX: 11.5,
     platformZ: 28,
     trackAxis: 'x',
     trackOffset: 32.5,
     rotY: Math.PI,
-    lineColorHex: '#059669',
+    lineColorHex: '#0284c7',
     fareBaht: 25,
-    descriptionTh: 'จุดจอดทางเข้าน้ำตกผาหลวง ๓ ชั้นและสะพานไม้ชมปลา (ปิดเมื่อฝนตก)',
+    descriptionTh: 'จุดจอดทางเข้าเวิ้งหินปูนและทะเลน้ำใสสีมรกต (ปิดเมื่อพายุฝน)',
   },
   flower_garden: {
     zoneId: 'flower_garden',
-    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
-    shortNameTh: 'โฮมสเตย์ริมน้ำ',
+    stationNameTh: 'สถานี BTS ป่าโกงกาง (ลอยฟ้า)',
+    shortNameTh: 'BTS โกงกาง',
     platformX: 0,
     platformZ: 30,
     trackAxis: 'x',
     trackOffset: 34.5,
     rotY: Math.PI,
-    lineColorHex: '#0d9488',
+    lineColorHex: '#0284c7',
     fareBaht: 20,
-    descriptionTh: 'จุดจอดฝั่งสวนดอกไม้เมืองหนาว เชื่อมตรงสู่โฮมสเตย์กลางหุบเขา',
+    descriptionTh: 'จุดจอดฝั่งอันดามันเหนือแนวป่าโกงกางและเกาะปะการัง',
   },
 };
 
@@ -757,25 +768,25 @@ export const MAIN_TRAIN_HUBS: Array<{
 }> = [
   {
     hubId: 'hub_oldtown',
-    stationNameTh: 'สถานีเวียงเก่า',
-    subtitleTh: 'หมู่บ้าน • วัดพื้นทอง • ตึกแถวเก่า • หอดูดาว • ห้างหรู',
-    accentHex: '#dc2626',
+    stationNameTh: 'สาย BTS ลอยฟ้า (ฝั่งอันดามัน)',
+    subtitleTh: 'ชุมชนชาวเล • ลานธรรมะ • ป่าโกงกาง • เวิ้งหินปูน • เขาตะปู',
+    accentHex: '#0284c7',
     primaryZone: 'village',
-    servedZones: ['village', 'oldtown'],
+    servedZones: ['village', 'flower_garden', 'waterfall', 'mountain'],
   },
   {
     hubId: 'hub_riverside',
-    stationNameTh: 'สถานีโฮมสเตย์ริมน้ำ',
-    subtitleTh: 'โฮมสเตย์ • เช่าจักรยาน/เรือ • สวนดอกไม้ • กาดเช้า • ถนนคนเดิน',
-    accentHex: '#0d9488',
+    stationNameTh: 'สาย MRT ใต้ดิน (ฝั่งอ่าวไทย)',
+    subtitleTh: 'ตลาดเช้าโกปี้ • งานบุญปักษ์ใต้ • ชิโนโปรตุกีส • สวนยาง-ทุเรียน',
+    accentHex: '#0f766e',
     primaryZone: 'homestay',
-    servedZones: ['homestay', 'morning_market', 'night_market', 'flower_garden'],
+    servedZones: ['homestay', 'morning_market', 'night_market', 'oldtown'],
   },
   {
     hubId: 'hub_mistpeak',
-    stationNameTh: 'สถานีดอยหมอก',
-    subtitleTh: 'ดอยศักดิ์สิทธิ์ • วัดยอดดอย • ถ้ำผาคำ • น้ำตกผาหลวง',
-    accentHex: '#059669',
+    stationNameTh: 'ชุมทางเชื่อมอันดามัน ↔ อ่าวไทย',
+    subtitleTh: 'จุดชมวิวเขาตะปู • เวิ้งถ้ำมรกต • สวนผลไม้ • ตลาดชายเล',
+    accentHex: '#d97706',
     primaryZone: 'mountain',
     servedZones: ['mountain', 'waterfall'],
   },
@@ -992,24 +1003,24 @@ export const ZONE_CLUSTERS: Array<{
 }> = [
   {
     id: 'historic_city',
-    titleTh: '๑. โซนเวียงเก่า (Historic City)',
-    subtitleTh: 'วัดพื้นทอง ตึกแถว ห้างหรู หอดูดาว ร้านสะดวกซื้อ และโชว์รูมเสี่ยชัย',
-    accentHex: '#d97706',
-    zones: ['village', 'oldtown'],
+    titleTh: '๑. ฝั่งอันดามัน — BTS ลอยฟ้า (Andaman Side)',
+    subtitleTh: 'ทะเลน้ำเงินเข้ม หน้าผาหินปูน ป่าโกงกาง ลานธรรมะงานบุญ และท่าเรือหางยาว',
+    accentHex: '#0284c7',
+    zones: ['village', 'flower_garden', 'waterfall', 'mountain'],
   },
   {
     id: 'riverside_market',
-    titleTh: '๒. โซนริมน้ำ-ตลาด (Riverside & Market)',
-    subtitleTh: 'เรือนแพริมน้ำ กาดเช้าหมูปิ้งเตาถ่าน ถนนคนเดิน และสถานีรถไฟ',
-    accentHex: '#0284c7',
-    zones: ['morning_market', 'night_market'],
+    titleTh: '๒. ฝั่งอ่าวไทย — MRT ใต้ดิน (Gulf Side)',
+    subtitleTh: 'ตลาดเช้าโกปี้ งานบุญปักษ์ใต้ ย่านชิโนโปรตุกีส และห้างหรูเมืองใต้',
+    accentHex: '#0f766e',
+    zones: ['morning_market', 'night_market', 'oldtown'],
   },
   {
     id: 'mountain_waterfall',
-    titleTh: '๓. โซนดอย-น้ำตก (Mountain & Waterfall)',
-    subtitleTh: 'น้ำตก ๓ ชั้นมีปลา สวนดอกไม้ นาขั้นบันได และโฮมสเตย์จักรยานเช่า',
+    titleTh: '๓. สวนยาง สวนผลไม้ & ชาวสวน (Orchard Hub)',
+    subtitleTh: 'สวนยางพารา ทุเรียน มังคุด คาเฟ่โกปี้ และบ้านพักชาวสวนฝั่งอ่าวไทย',
     accentHex: '#16a34a',
-    zones: ['homestay', 'waterfall', 'flower_garden', 'mountain'],
+    zones: ['homestay'],
   },
 ];
 
@@ -1022,13 +1033,13 @@ export const PASSPORT_LANDMARKS: Array<{
   z: number;
   radius: number;
 }> = [
-  { id: 'temple', labelTh: 'วัดเวียงเหนือพื้นทอง', zone: 'village', hintTh: 'ถ่ายภาพหน้าอุโบสถทองคำในหมู่บ้าน', x: 0, z: -26, radius: 18 },
-  { id: 'floating_house', labelTh: 'เรือนแพริมน้ำกาดเช้า', zone: 'morning_market', hintTh: 'ถ่ายภาพเรือนแพกลางสระริมตลาดกาดเช้า', x: 24, z: 2, radius: 22 },
-  { id: 'observatory', labelTh: 'หอดูดาวเวียงเหนือ', zone: 'oldtown', hintTh: 'ถ่ายภาพหอดูดาวฝั่งขวาเมืองเก่า (แนะนำคืนจันทร์เต็มดวง!)', x: 24, z: 4, radius: 18 },
-  { id: 'rice_terraces', labelTh: 'นาขั้นบันไดและสวนดอย', zone: 'mountain', hintTh: 'ถ่ายภาพวิวทุ่งนาและยอดดอยเหนือทะเลหมอก', x: 0, z: -4, radius: 26 },
-  { id: 'waterfall', labelTh: 'น้ำตกผาหลวง ๓ ชั้น', zone: 'waterfall', hintTh: 'ถ่ายภาพหน้าน้ำตกและสะพานไม้ชมปลา', x: 0, z: -8, radius: 22 },
-  { id: 'market', labelTh: 'ซุ้มข้าวเหนียวหมูปิ้ง & ตลาด', zone: 'morning_market', hintTh: 'ถ่ายภาพบรรยากาศกาดเช้าหรือถนนคนเดิน', x: -6, z: 2, radius: 20 },
-  { id: 'homestay', labelTh: 'โฮมสเตย์ & จักรยานริมหุบเขา', zone: 'homestay', hintTh: 'ถ่ายภาพหน้าโฮมสเตย์และคาเฟ่กลางหุบเขา', x: -4, z: 6, radius: 22 },
+  { id: 'temple', labelTh: 'ลานธรรมะธีมงานบุญอันดามัน', zone: 'village', hintTh: 'ถ่ายภาพหน้าพระพุทธรูปทองคำและซุ้มเซียมซี/เช็กดวง', x: 0, z: -26, radius: 18 },
+  { id: 'floating_house', labelTh: 'ตลาดเช้าชายเลอ่าวไทย', zone: 'morning_market', hintTh: 'ถ่ายภาพเรือนท่าและแผงโกปี้ริมอ่าวไทย', x: 24, z: 2, radius: 22 },
+  { id: 'observatory', labelTh: 'หอดูดาวชิโนโปรตุกีส', zone: 'oldtown', hintTh: 'ถ่ายภาพหอดูดาวข้างตึกชิโนเมืองใต้ (เปิดกลางคืน!)', x: 17, z: 15.5, radius: 18 },
+  { id: 'rice_terraces', labelTh: 'จุดชมวิวเขาตะปูอันดามัน', zone: 'mountain', hintTh: 'ถ่ายภาพผาหินปูนกลางทะเลอันดามัน', x: 0, z: -4, radius: 26 },
+  { id: 'waterfall', labelTh: 'เวิ้งหินปูนและถ้ำมรกต', zone: 'waterfall', hintTh: 'ถ่ายภาพผาหินปูนและทะเลน้ำใสมรกต', x: 0, z: -8, radius: 22 },
+  { id: 'market', labelTh: 'งานบุญปักษ์ใต้และเวทีโนรา', zone: 'night_market', hintTh: 'ถ่ายภาพตลาดนัดคนเดินฝั่งอ่าวไทย', x: -6, z: 2, radius: 20 },
+  { id: 'homestay', labelTh: 'สวนยางและทุเรียนฝั่งอ่าวไทย', zone: 'homestay', hintTh: 'ถ่ายภาพสวนยางพาราและคาเฟ่โกปี้ชาวสวน', x: -4, z: 6, radius: 22 },
 ];
 
 // 28 Authentic Thai Temple Siamsie (เซียมซี) Fortune Predictions
@@ -1078,4 +1089,111 @@ export const STAR_FAIR_PRIZES: StarFairPrize[] = [
   { id: 'prize_strawberry', itemId: 'food_strawberry_fresh', labelTh: 'กล่องสตรอว์เบอร์รีดอยสด', bonusBaht: 55, rarity: 'rare', weight: 15, shelfColorHex: '#e11d48' },
   { id: 'prize_soda', itemId: 'conv_soda_lychee', labelTh: 'โซดาลิ้นจี่ซ่าสะใจ', bonusBaht: 25, rarity: 'common', weight: 24, shelfColorHex: '#38bdf8' },
 ];
+
+/** Default shared online room — everyone joins automatically when entering the game */
+export const DEFAULT_SHARED_ROOM = 'wiangnuea-main';
+
+/** 4 Clearly Labeled Convenience Store Zones (Physical + Modal Single Source of Truth) */
+export const CONVENIENCE_ZONES: Array<{
+  id: 'dessert' | 'savory' | 'drinks' | 'essentials';
+  titleTh: string;
+  shortLabelTh: string;
+  colorHex: string;
+  icon: string;
+  itemIds: string[];
+}> = [
+  {
+    id: 'dessert',
+    titleTh: '1. โซนของหวาน',
+    shortLabelTh: 'ของหวาน',
+    colorHex: '#f472b6',
+    icon: '🍡',
+    itemIds: ['food_khao_soi_tat', 'food_khao_puk_nga', 'food_khao_tan', 'food_khanom_jok', 'food_strawberry_fresh'],
+  },
+  {
+    id: 'savory',
+    titleTh: '2. โซนของคาว',
+    shortLabelTh: 'ของคาว',
+    colorHex: '#fb923c',
+    icon: '🍜',
+    itemIds: ['conv_instant_cup', 'conv_onigiri_larb', 'conv_snack_chips', 'food_salapao_doi', 'food_moo_ping_sticky'],
+  },
+  {
+    id: 'drinks',
+    titleTh: '3. โซนขายน้ำ/เครื่องดื่ม',
+    shortLabelTh: 'เครื่องดื่ม',
+    colorHex: '#38bdf8',
+    icon: '🥤',
+    itemIds: ['conv_soda_lychee', 'conv_tea_bottled', 'conv_milk_carton', 'food_nam_samunprai', 'food_doi_coffee'],
+  },
+  {
+    id: 'essentials',
+    titleTh: '4. โซนสิ่งของเครื่องใช้',
+    shortLabelTh: 'ของใช้',
+    colorHex: '#34d399',
+    icon: '🧺',
+    itemIds: ['conv_herbal_balm', 'conv_raincoat', 'tool_fish_bucket', 'tool_mortar_stone', 'amulet_incense_sacred'],
+  },
+];
+
+/** Pickable Flowers Catalog & NPC Trade Rewards */
+export const FLOWER_CATALOG: Array<{
+  id: string;
+  nameTh: string;
+  colorHex: string;
+  zone: ZoneId;
+  tradeValueBaht: number;
+  tradeRewardItemId: string;
+}> = [
+  { id: 'cosmos_pink', nameTh: 'ดอกคอสมอสสีชมพู', colorHex: '#f472b6', zone: 'flower_garden', tradeValueBaht: 45, tradeRewardItemId: 'amulet_malai' },
+  { id: 'lavender_mist', nameTh: 'ดอกลาเวนเดอร์สายหมอก', colorHex: '#a78bfa', zone: 'homestay', tradeValueBaht: 55, tradeRewardItemId: 'food_nam_samunprai' },
+  { id: 'marigold_sun', nameTh: 'ดอกดาวเรืองทองคำ', colorHex: '#fbbf24', zone: 'homestay', tradeValueBaht: 40, tradeRewardItemId: 'amulet_incense_sacred' },
+  { id: 'euang_phung', nameTh: 'ดอกเอื้องผึ้งล้านนา', colorHex: '#fde047', zone: 'flower_garden', tradeValueBaht: 75, tradeRewardItemId: 'herb_euang_phung' },
+];
+
+/** 3 Lost Items inside the Homestay dry-land flower garden area */
+export const HOMESTAY_LOST_ITEMS: Array<{
+  id: string;
+  nameTh: string;
+  clueTh: string;
+  x: number;
+  z: number;
+  colorHex: string;
+}> = [
+  { id: 'hs_scarf', nameTh: 'ผ้าพันคอไหมสีลาเวนเดอร์', clueTh: 'ตกอยู่ข้างแปลงดอกลาเวนเดอร์ฝั่งตะวันตกของลานแห้ง', x: -12.5, z: -2.0, colorHex: '#a78bfa' },
+  { id: 'hs_brooch', nameTh: 'เข็มกลัดดอกเอื้องทอง', clueTh: 'ซ่อนอยู่ใกล้จุดจอดร้านเช่าจักรยานหน้าโฮมสเตย์', x: 7.2, z: 12.2, colorHex: '#fbbf24' },
+  { id: 'hs_journal', nameTh: 'สมุดบันทึกเดินทางปกคราม', clueTh: 'วางลืมไว้ข้างซุ้มดอกไม้บนพื้นแห้งฝั่งตะวันออก', x: 11.8, z: -1.8, colorHex: '#38bdf8' },
+];
+
+/** 3 Mystery Mountain Stamp Clues replacing the removed Auntie Oun quest */
+export const MYSTERY_MOUNTAIN_CLUES: Array<{
+  id: string;
+  nameTh: string;
+  clueTh: string;
+  x: number;
+  y: number;
+  z: number;
+}> = [
+  { id: 'mt_clue_mist', nameTh: 'ตราประทับที่ 1: เสาหินสายหมอก', clueTh: 'ตั้งอยู่ริมทางเดินคดเคี้ยวช่วงต้นทางขึ้นดอย', x: -10.0, y: 0.2, z: 14.0 },
+  { id: 'mt_clue_bend', nameTh: 'ตราประทับที่ 2: แท่นศิลาโค้งเมฆ', clueTh: 'อยู่ข้างทางโค้งกลางเขาก่อนถึงลานวัดยอดดอย', x: 8.5, y: 0.2, z: -3.5 },
+  { id: 'mt_clue_peak', nameTh: 'ตราประทับที่ 3: ยอดดอยเหนือเมฆ', clueTh: 'จุดชมวิวสูงสุดของภูเขาศักดิ์สิทธิ์ใกล้ลานวัด', x: 20.5, y: 0.2, z: -29.0 },
+];
+
+/** Single Source of Truth mapping check-in chosen career -> bound quest IDs */
+export const CAREER_QUEST_MAP: Record<string, string[]> = {
+  livestock_pond: ['q_village_laab', 'q_homestay_lost_items'],
+  farmer_terrace: ['q_mountain_herbs', 'q_mountain_mystery_stamps'],
+  market_vendor: ['q_village_khantoke', 'q_village_laab'],
+  chef_lanna: ['q_village_khantoke', 'q_homestay_lost_items'],
+  musician_parttime: ['q_village_laab', 'q_oldtown_radio'],
+  barista_doi: ['q_homestay_lost_items', 'q_village_khantoke'],
+  radio_repair: ['q_oldtown_radio', 'q_oldtown_safe'],
+  artist_silver: ['q_village_weaving', 'q_waterfall_lost'],
+  elephant_guide: ['q_waterfall_offerings', 'q_mountain_mystery_stamps'],
+  weaver_master: ['q_village_weaving', 'q_homestay_lost_items'],
+  homestay_host: ['q_homestay_lost_items', 'q_waterfall_offerings'],
+  herbal_doctor: ['q_mountain_herbs', 'q_mountain_laplae'],
+  treasure_explorer: ['q_mountain_mystery_stamps', 'q_oldtown_safe', 'q_waterfall_lost'],
+};
+
 

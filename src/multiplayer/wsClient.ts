@@ -1,4 +1,13 @@
-import { HeldItemVisual, HouseClaimInfo, RemoteAvatarState, VehicleId, WardrobeSelection, ZoneId } from '../game/types';
+import {
+  HeldItemVisual,
+  HouseClaimInfo,
+  MicState,
+  RemoteAvatarAction,
+  RemoteAvatarState,
+  VehicleId,
+  WardrobeSelection,
+  ZoneId,
+} from '../game/types';
 
 export interface ChatLine {
   id: string;
@@ -40,6 +49,9 @@ export class MultiplayerClient {
 
   public onUpdate: (() => void) | null = null;
   public onCoopNotice: ((msg: string) => void) | null = null;
+  public onSignal: ((fromId: string, kind: 'rtc_offer' | 'rtc_answer' | 'rtc_ice', payload: unknown) => void) | null = null;
+  public onPeerJoined: ((peerId: string) => void) | null = null;
+  public onPeerLeft: ((peerId: string) => void) | null = null;
 
   public connectAndJoin(opts: {
     roomCode: string;
@@ -104,6 +116,7 @@ export class MultiplayerClient {
               ...this.chatLog.slice(-24),
               { id: `${Date.now()}_j`, sender: 'ระบบออนไลน์', text: `${msg.player.name} เข้าสู่เวียงเหนือแล้ว!`, ts: Date.now() },
             ];
+            this.onPeerJoined?.(msg.player.id);
             this.onUpdate?.();
           }
         } else if (msg.type === 'player_state' && msg.player) {
@@ -118,6 +131,7 @@ export class MultiplayerClient {
           }
         } else if (msg.type === 'player_left') {
           this.peers.delete(msg.id);
+          this.onPeerLeft?.(msg.id);
           this.onUpdate?.();
         } else if (msg.type === 'chat_broadcast') {
           const peer = this.peers.get(msg.id);
@@ -133,6 +147,8 @@ export class MultiplayerClient {
           this.onUpdate?.();
         } else if (msg.type === 'coop_quest') {
           this.onCoopNotice?.(`เพื่อน "${msg.fromName}" ทำภารกิจ "${msg.questTitleTh}" สำเร็จร่วมกัน!`);
+        } else if (msg.type === 'rtc_offer' || msg.type === 'rtc_answer' || msg.type === 'rtc_ice') {
+          this.onSignal?.(String(msg.fromId || ''), msg.type, msg.payload);
         }
       } catch {
         // ignore parse errors
@@ -181,9 +197,17 @@ export class MultiplayerClient {
     wardrobe: WardrobeSelection;
     heldVisual: HeldItemVisual;
     activeVehicleId?: VehicleId | null;
+    action?: RemoteAvatarAction;
+    micState?: MicState;
+    isSpeaking?: boolean;
   }) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.roomCode) return;
     this.ws.send(JSON.stringify({ type: 'state', ...state }));
+  }
+
+  public sendSignal(targetId: string, kind: 'rtc_offer' | 'rtc_answer' | 'rtc_ice', payload: unknown) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.roomCode) return;
+    this.ws.send(JSON.stringify({ type: kind, targetId, payload }));
   }
 
   public sendClaimHouse(houseId: string, ownerName: string) {

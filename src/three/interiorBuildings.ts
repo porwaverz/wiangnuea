@@ -110,19 +110,40 @@ export function buildWalkInConvenienceStore(
   coolerLight.position.set(-1.6, 1.48, -4.35);
   store.add(coolerFrame, coolerLight);
 
-  // 4 Well-Spaced Walk-by Shelves packed with colorful goods
-  const itemColors = [0xef4444, 0xf97316, 0x38bdf8, 0x22c55e, 0xfacc15, 0xa855f7];
-  [-4.4, -1.6, 1.2].forEach((sx, sIdx) => {
-    const rack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.65, 3.8), shelfMat);
-    rack.position.set(sx, 1.06, -0.4);
+  // 4 Clearly Labeled Walk-by Zones (1.ของหวาน, 2.ของคาว, 3.เครื่องดื่ม, 4.ของใช้)
+  const zoneMeta = [
+    { x: -4.8, z: -0.4, label: '1. โซนของหวาน', sub: 'ข้าวซอยตัด · ขนมเหนือ', bg: '#be185d', goods: [0xf472b6, 0xfda4af, 0xfbbf24] },
+    { x: -2.2, z: -0.4, label: '2. โซนของคาว', sub: 'บะหมี่ถ้วย · ข้าวปั้นลาบ', bg: '#c2410c', goods: [0xfb923c, 0xef4444, 0xfacc15] },
+    { x: 0.4, z: -0.4, label: '3. โซนเครื่องดื่ม', sub: 'โซดาลิ้นจี่ · ชาอู่หลง · นม', bg: '#0369a1', goods: [0x38bdf8, 0x22d3ee, 0x818cf8] },
+    { x: 2.2, z: -3.2, label: '4. โซนของใช้', sub: 'ยาหม่อง · กันฝน · ครก', bg: '#047857', goods: [0x34d399, 0x10b981, 0xa3e635] },
+  ];
+  zoneMeta.forEach((zm, zIdx) => {
+    const isBack = zIdx === 3;
+    const rack = new THREE.Mesh(
+      new THREE.BoxGeometry(isBack ? 2.6 : 1.0, 1.65, isBack ? 1.0 : 3.6),
+      shelfMat,
+    );
+    rack.position.set(zm.x, 1.06, zm.z);
     store.add(rack);
+    const zTex = createThaiSignTexture(zm.label, zm.sub, zm.bg);
+    const zSign = new THREE.Mesh(
+      new THREE.BoxGeometry(isBack ? 2.7 : 2.1, 0.62, 0.1),
+      new THREE.MeshBasicMaterial({ map: zTex }),
+    );
+    zSign.position.set(zm.x, 2.55, zm.z + (isBack ? 0.25 : 0));
+    if (!isBack) zSign.rotation.y = Math.PI / 2;
+    store.add(zSign);
     for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 5; c++) {
+      for (let c = 0; c < 4; c++) {
         const pkg = new THREE.Mesh(
           new THREE.BoxGeometry(0.22, 0.28, 0.22),
-          new THREE.MeshStandardMaterial({ color: itemColors[(sIdx + r + c) % itemColors.length], roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ color: zm.goods[(r + c) % zm.goods.length], roughness: 0.35 }),
         );
-        pkg.position.set(sx + 0.56, 0.68 + r * 0.46, -1.65 + c * 0.82);
+        if (isBack) {
+          pkg.position.set(zm.x - 0.85 + c * 0.56, 0.68 + r * 0.46, zm.z + 0.52);
+        } else {
+          pkg.position.set(zm.x + 0.54, 0.68 + r * 0.46, zm.z - 1.2 + c * 0.8);
+        }
         store.add(pkg);
       }
     }
@@ -1383,13 +1404,13 @@ export function buildTrainStation(
   canopyTrim.position.set(0, 3.78, -0.72);
   g.add(canopy, canopyTrim);
 
-  // Wooden ticket kiosk, Automated Ticket Vending Machine & waiting benches
+  // Wooden ticket kiosk, Automated Ticket Vending Machine & waiting benches (facing -Z outward toward players!)
   const ticketBooth = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 1.4), teakMat);
   ticketBooth.position.set(-3.4, 1.52, -1.1);
   const ticketWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 0.1), creamMat);
-  ticketWindow.position.set(-3.4, 1.75, -0.36);
+  ticketWindow.position.set(-3.4, 1.75, -1.84);
 
-  // Automated Ticket Vending Machine (ตู้จำหน่ายตั๋วรถไฟอัตโนมัติ)
+  // Automated Ticket Vending Machine (ตู้จำหน่ายตั๋วรถไฟอัตโนมัติ — หันหน้าจอ/ปุ่มกดออกมาทางด้านหน้า -Z)
   const vendBox = new THREE.Mesh(
     new THREE.BoxGeometry(1.05, 1.9, 0.72),
     new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.5 }),
@@ -1399,15 +1420,16 @@ export function buildTrainStation(
     new THREE.BoxGeometry(0.76, 0.82, 0.08),
     new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.0 }),
   );
-  vendTouch.position.set(-0.9, 1.58, -0.77);
+  vendTouch.position.set(-0.9, 1.58, -1.53);
   const vendSlot = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.1), goldMat);
-  vendSlot.position.set(-0.9, 0.92, -0.76);
+  vendSlot.position.set(-0.9, 0.92, -1.54);
   const vendSignTex = createThaiSignTexture('ตู้จำหน่ายตั๋ว', 'กด [E] ซื้อตั๋วขึ้นรถไฟ', '#0369a1');
   const vendTopSign = new THREE.Mesh(
-    new THREE.BoxGeometry(1.15, 0.38, 0.12),
+    new THREE.BoxGeometry(1.22, 0.42, 0.12),
     [goldMat, goldMat, goldMat, goldMat, new THREE.MeshBasicMaterial({ map: vendSignTex }), new THREE.MeshBasicMaterial({ map: vendSignTex })],
   );
-  vendTopSign.position.set(-0.9, 2.52, -1.1);
+  vendTopSign.position.set(-0.9, 2.58, -1.2);
+  vendTopSign.rotation.y = Math.PI;
 
   const bench1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, 0.6), teakMat);
   bench1.position.set(2.4, 0.88, -0.8);
@@ -1437,9 +1459,9 @@ export function buildTrainStation(
     new THREE.BoxGeometry(7.6, 1.38, 0.2),
     [goldMat, goldMat, goldMat, goldMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 4.65, -2.05);
+  sign.position.set(0, 4.95, -2.18);
   const frontSign = sign.clone();
-  frontSign.position.set(0, 4.2, 1.95);
+  frontSign.position.set(0, 4.55, 2.05);
   g.add(sign, frontSign);
 
   // Parked Heritage Lanna Steam-Diesel Locomotive + Passenger Carriage on tracks (local +Z = 4.35)
@@ -1546,7 +1568,7 @@ export function buildTeakKitchenHouse(textures: ProceduralTextureSet, houseLight
     new THREE.BoxGeometry(5.0, 1.0, 0.14),
     [teakMat, teakMat, teakMat, teakMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 3.65, 3.45);
+  sign.position.set(0, 4.05, 3.65);
   g.add(sign);
 
   const kl = new THREE.PointLight(0xfde68a, 2.2, 16);
@@ -1602,12 +1624,12 @@ export function buildObservatoryBuilding(textures: ProceduralTextureSet, houseLi
   eyepiece.rotation.x = -Math.PI * 0.32;
   eyepiece.position.set(0, 2.35, -1.4);
 
-  const signTex = createThaiSignTexture('หอดูดาวเวียงเหนือ', 'กด [E] รับของสวมใส่ลับประจำฤดู', '#1e3a8a');
+  const signTex = createThaiSignTexture('หอดูดาวเวียงเหนือ', 'เปิดกลางคืน 18:30–05:30 น. • กด [E]', '#1e3a8a');
   const sign = new THREE.Mesh(
     new THREE.BoxGeometry(6.2, 1.15, 0.18),
     [goldMat, goldMat, goldMat, goldMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 6.45, 6.35);
+  sign.position.set(0, 6.85, 6.65);
 
   g.add(plinthOuter, floor, wallArc, trimRing, dome, meridian, spire, ped, tube, eyepiece, sign);
   const ol = new THREE.PointLight(0x93c5fd, 1.9, 20);
@@ -1715,7 +1737,7 @@ export function buildSiaChaiHouse(textures: ProceduralTextureSet, houseLights: T
     new THREE.BoxGeometry(4.4, 0.9, 0.14),
     [teakMat, teakMat, teakMat, teakMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 3.05, 2.85);
+  sign.position.set(0, 3.35, 3.15);
   const porchLight = new THREE.PointLight(0xfef08a, 1.6, 12);
   porchLight.position.set(0, 2.6, 3.2);
   g.add(plinth, body, door, knob, roof, sign, porchLight);
@@ -1773,7 +1795,7 @@ export function buildBikeBoatRentalShop(textures: ProceduralTextureSet, houseLig
     new THREE.BoxGeometry(5.6, 1.0, 0.14),
     [teakMat, teakMat, teakMat, teakMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 3.85, 2.8);
+  sign.position.set(0, 4.15, 3.1);
   g.add(deck, backWall, roof, pump, bucket, sign);
 
   const bl = new THREE.PointLight(0xfef08a, 1.8, 14);
@@ -1807,7 +1829,7 @@ export function buildFlowerGardenGazebo(textures: ProceduralTextureSet, houseLig
     new THREE.BoxGeometry(3.8, 0.8, 0.14),
     [goldMat, goldMat, goldMat, goldMat, new THREE.MeshBasicMaterial({ map: signTex }), new THREE.MeshBasicMaterial({ map: signTex })],
   );
-  sign.position.set(0, 3.45, 3.85);
+  sign.position.set(0, 3.9, 4.15);
   const l = new THREE.PointLight(0xfbcfe8, 2.0, 16);
   l.position.set(0, 2.8, 0);
   g.add(base, roof, finial, sign, l);
@@ -2094,3 +2116,63 @@ export function buildLannaBankBuilding(
   houseLights.push(light);
   return g;
 }
+
+/** Lightweight 3D airport runway & Lanna airplane backdrop for check-in stage */
+export function buildAirportRunwayAndPlane(): { group: THREE.Group; plane: THREE.Group; beacons: THREE.Mesh[] } {
+  const group = new THREE.Group();
+
+  // Soft tarmac runway strip
+  const runway = new THREE.Mesh(
+    new THREE.BoxGeometry(64, 0.14, 7.5),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }),
+  );
+  runway.position.set(0, -0.08, -14);
+  group.add(runway);
+
+  // Dashed center line & runway edge beacons
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+  for (let i = -5; i <= 5; i++) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 0.25), lineMat);
+    dash.position.set(i * 5.2, 0.01, -14);
+    group.add(dash);
+  }
+  const beacons: THREE.Mesh[] = [];
+  for (let i = -4; i <= 4; i++) {
+    const bMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xfbbf24 });
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), bMat);
+    b.position.set(i * 6.5, 0.18, -10.5);
+    group.add(b);
+    beacons.push(b);
+  }
+
+  // Stylized Lanna pastel passenger airplane
+  const plane = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.2 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0x818cf8, roughness: 0.35 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.28, metalness: 0.55 });
+  const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 6.2, 8, 14), bodyMat);
+  fuselage.rotation.z = Math.PI / 2;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 1.75), accentMat);
+  stripe.position.set(0, -0.05, 0);
+  const wings = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 8.6), bodyMat);
+  wings.position.set(-0.2, -0.1, 0);
+  const wingTipL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.16), goldMat);
+  wingTipL.position.set(-0.4, 0.28, 4.3);
+  const wingTipR = wingTipL.clone();
+  wingTipR.position.z = -4.3;
+  const tailFin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.9, 0.16), accentMat);
+  tailFin.position.set(-3.1, 1.0, 0);
+  const tailWing = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 3.2), bodyMat);
+  tailWing.position.set(-3.1, 0.2, 0);
+  const beaconRed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfb7185 }));
+  beaconRed.position.set(-0.2, 0.2, 4.4);
+  const beaconGreen = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+  beaconGreen.position.set(-0.2, 0.2, -4.4);
+  beacons.push(beaconRed, beaconGreen);
+  plane.add(fuselage, stripe, wings, wingTipL, wingTipR, tailFin, tailWing, beaconRed, beaconGreen);
+  plane.position.set(-22, 3.2, -14);
+  group.add(plane);
+
+  return { group, plane, beacons };
+}
+

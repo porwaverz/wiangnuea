@@ -24,102 +24,102 @@ export interface LannaTrackDef {
   notes: number[];
 }
 
-// Northern Thai Lanna scale frequencies (D pentatonic + F4/Bb4/F5 for Phama/Ngiao & traditional modes)
-// 0:D4, 1:E4, 2:F4, 3:G4, 4:A4, 5:Bb4, 6:C5, 7:D5, 8:E5, 9:F5, 10:G5, 11:A5
+// Southern Thai lively coastal scale frequencies (bright G major / Southern folk mode)
+// 0:G4, 1:A4, 2:B4, 3:C5, 4:D5, 5:E5, 6:F#5, 7:G5, 8:A5, 9:B5, 10:C6, 11:D6
 const LANNA_SCALE = [
-  293.66, 329.63, 349.23, 392.0, 440.0, 466.16, 523.25, 587.33, 659.25, 698.46, 783.99, 880.0,
+  392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 739.99, 783.99, 880.0, 987.77, 1046.5, 1174.66,
 ];
 
 export const LANNA_TRACKS: LannaTrackDef[] = [
   {
     id: 'long_mae_ping',
-    nameTh: 'ล่องแม่ปิง',
-    descTh: 'ทำนองเนิบนาบพริ้วไหวดุจสายน้ำปิงยามเช้ากลางสายหมอก',
-    instrumentsTh: 'สะล้อ • ซึง • ขลุ่ยเมือง',
+    nameTh: 'ล่องเรืออันดามัน (ชาวเลแดดจ้า)',
+    descTh: 'จังหวะคึกคักสดใสสไตล์ชาวเลปักษ์ใต้ ลมทะเลพัดแรงกับคลื่นสีคราม',
+    instrumentsTh: 'กลองโนรา • ทับ • ปี่นอก • ฉิ่ง',
     mood: 'serene',
-    tempoMs: 420,
-    notes: [7, 6, 4, 3, 4, 6, 7, 10, 7, 6, 4, 1, 3, 4, 3, 0],
+    tempoMs: 265,
+    notes: [4, 5, 7, 5, 4, 2, 4, 7, 8, 7, 5, 4, 2, 1, 2, 4],
   },
   {
     id: 'so_pan_fai',
-    nameTh: 'ซอปั่นฝ้าย',
-    descTh: 'จังหวะขับซอพื้นเมืองสนุกสนานคู่กาดหมั้วคัวเมืองและการทอผ้า',
-    instrumentsTh: 'ปี่แน • ซึง • กลองเต่งทิ้ง',
+    nameTh: 'ตลาดเช้าอ่าวไทย (หรอยแรงนิ!)',
+    descTh: 'ทำนองสนุกสนานเสียงกลองทับกระแทกจังหวะเดินตลาดเช้าปักษ์ใต้',
+    instrumentsTh: 'ทับ • กลองโนรา • ปี่นอก • โหม่ง',
     mood: 'market',
-    tempoMs: 315,
-    notes: [4, 7, 8, 7, 4, 3, 4, 7, 10, 8, 7, 4, 7, 6, 4, 3],
+    tempoMs: 235,
+    notes: [0, 2, 4, 7, 5, 4, 2, 4, 7, 8, 7, 5, 4, 2, 0, 2],
   },
   {
     id: 'klong_poiluang',
-    nameTh: 'แห่กลองสะบัดชัยงานปอยหลวง',
-    descTh: 'ทำนองกึกก้องเร้าใจแห่ต้นเงินและขบวนฟ้อนเทียนงานยี่เป็ง',
-    instrumentsTh: 'กลองสะบัดชัย • กลองเต่งทิ้ง • ปี่แน • ฉิ่ง',
+    nameTh: 'รำโนราเร่งเร้า (งานบุญลานธรรมะ)',
+    descTh: 'จังหวะกลองโนราและทับรัวมันส์จัด สนั่นลานบุญและงานวัดปักษ์ใต้',
+    instrumentsTh: 'กลองโนรา • ทับ • ปี่นอก • ฉิ่ง',
     mood: 'festive',
-    tempoMs: 285,
-    notes: [7, 10, 11, 10, 7, 8, 7, 4, 7, 10, 7, 4, 3, 4, 7, 7],
+    tempoMs: 215,
+    notes: [7, 8, 9, 8, 7, 5, 7, 9, 10, 9, 7, 5, 4, 5, 7, 7],
   },
   {
     id: 'salo_sueng_evening',
-    nameTh: 'สะล้อซอซึงยามเย็น',
-    descTh: 'ท่วงทำนองพิณเปี๊ยะและสะล้อคลอเสียงลมหนาวบนยอดดอยหลวง',
-    instrumentsTh: 'พิณเปี๊ยะ • สะล้อ • ซึง',
+    nameTh: 'หนังตะลุ้งคืนฝนโปรย (ฝนแปดแดดสี่)',
+    descTh: 'กลิ่นอายปี่นอกกับเสียงโหม่งหนังตะลุงยามค่ำคืนฝนพรำริมชายฝั่ง',
+    instrumentsTh: 'ปี่นอก • ทับ • โหม่ง • กลองโนรา',
     mood: 'mystic',
-    tempoMs: 470,
-    notes: [0, 4, 7, 6, 4, 0, 3, 4, 7, 10, 7, 4, 3, 0, 1, 0],
+    tempoMs: 295,
+    notes: [0, 4, 5, 4, 2, 0, 2, 4, 7, 5, 4, 2, 1, 0, 2, 0],
   },
   {
     id: 'fon_ngiao',
-    nameTh: 'ฟ้อนเงี้ยว (ทำนองไตใหญ่ล้านนา)',
-    descTh: 'ทำนองรื่นเริงสะบัดจังหวะชดช้อยแบบฟ้อนกิ่งกะหร่าและฟ้อนเงี้ยว',
-    instrumentsTh: 'ปี่แน • สะล้อ • กลองเต่งทิ้ง • ฉิ่ง',
+    nameTh: 'รองเง็งริมหาดอันดามัน',
+    descTh: 'ทำนองเต้นรำรองเง็งสนุกเร้าใจ ควงแขนเต้นบนทรายขาวใต้แสงตะวัน',
+    instrumentsTh: 'ไวโอลินรองเง็ง • รำมะนา • ฆ้อง',
     mood: 'festive',
-    tempoMs: 295,
-    notes: [7, 9, 10, 9, 7, 5, 4, 5, 7, 9, 7, 5, 4, 2, 4, 0],
+    tempoMs: 240,
+    notes: [4, 7, 9, 7, 5, 4, 5, 7, 8, 7, 5, 4, 2, 4, 5, 4],
   },
   {
     id: 'fon_daab',
-    nameTh: 'ฟ้อนดาบเชิงล้านนา',
-    descTh: 'ท่วงทำนองฮึกเหิมสง่างามของนักรบเมืองเหนือและการรำดาบ',
-    instrumentsTh: 'กลองสะบัดชัย • ปี่แน • ฉิ่ง',
+    nameTh: 'ตะลุงสปีดโบ๊ท (ซิ่งสุดอ่าว)',
+    descTh: 'จังหวะมันส์จัดเหมือนซิ่งเรือสปีดโบ๊ทฝ่าคลื่นทะเลใต้',
+    instrumentsTh: 'กลองโนรา • ทับ • ปี่นอก',
     mood: 'festive',
-    tempoMs: 270,
-    notes: [0, 4, 7, 7, 10, 9, 7, 4, 5, 4, 2, 0, 4, 7, 4, 0],
+    tempoMs: 210,
+    notes: [0, 4, 7, 7, 9, 8, 7, 4, 5, 4, 2, 0, 4, 7, 4, 0],
   },
   {
     id: 'noi_jaiya',
-    nameTh: 'น้อยไจยา (ซอเมืองคลาสสิก)',
-    descTh: 'บทเพลงรักพื้นเมืองอันโด่งดัง หวานซึ้งละเมียดละไมสไตล์เจียงใหม่',
-    instrumentsTh: 'สะล้อ • ขลุ่ยเมือง • ซึง',
+    nameTh: 'ลมเลซัมเมอร์ปักษ์ใต้',
+    descTh: 'ทำนองชิลๆ แต่ยังคึกคักสไตล์คนใต้ใจกว้างริมชายหาด',
+    instrumentsTh: 'ทับ • รำมะนา • ปี่นอก',
     mood: 'serene',
-    tempoMs: 410,
-    notes: [4, 6, 7, 8, 7, 6, 4, 3, 1, 3, 4, 6, 4, 3, 1, 0],
+    tempoMs: 280,
+    notes: [4, 5, 7, 8, 7, 5, 4, 2, 1, 2, 4, 5, 4, 2, 1, 0],
   },
   {
     id: 'prasat_wai',
-    nameTh: 'ปราสาทไหว (เพลงแห่พิธีโบราณ)',
-    descTh: 'สำเนียงขลังสงบเย็นสำหรับงานบูชาเสาอินทขิลและวัดยอดดอย',
-    instrumentsTh: 'พิณเปี๊ยะ • สะล้อ • ขลุ่ยเมือง',
+    nameTh: 'แห่ผ้าขึ้นธาตุเมืองคอน',
+    descTh: 'ท่วงทำนองขลังคึกคักแห่งงานบุญใหญ่แดนใต้ เสียงฆ้องก้องกังวาน',
+    instrumentsTh: 'กลองโนรา • ฆ้อง • ปี่นอก • ฉิ่ง',
     mood: 'mystic',
-    tempoMs: 455,
+    tempoMs: 290,
     notes: [0, 2, 4, 7, 9, 7, 4, 2, 4, 5, 4, 2, 0, 2, 0, 0],
   },
   {
     id: 'doi_mist',
-    nameTh: 'บรรเลงดอยหมอก',
-    descTh: 'เสียงขลุ่ยไม้ไผ่พริ้วลอยเหนือทะเลหมอกและป่าสนยามรุ่งสาง',
-    instrumentsTh: 'ขลุ่ยเมือง • พิณเปี๊ยะ • สะล้อ',
+    nameTh: 'ป่าโกงกางยามเช้า',
+    descTh: 'เสียงนกทะเลและจังหวะรำมะนาเบาๆ ล่องเรือชมผืนป่าสีเขียว',
+    instrumentsTh: 'ขลุ่ยปักษ์ใต้ • รำมะนา • ฉิ่ง',
     mood: 'serene',
-    tempoMs: 445,
-    notes: [7, 8, 10, 11, 10, 8, 7, 4, 6, 7, 8, 6, 4, 3, 4, 0],
+    tempoMs: 300,
+    notes: [7, 8, 9, 10, 9, 8, 7, 4, 5, 7, 8, 5, 4, 2, 4, 0],
   },
   {
     id: 'klom_mueang',
-    nameTh: 'เพลงกล่อมเมืองเหนือ',
-    descTh: 'ทำนองอบอุ่นผ่อนคลายคู่เรือนไม้สักและบ่อน้ำพุร้อนยามค่ำ',
-    instrumentsTh: 'ซึง • พิณเปี๊ยะ • ขลุ่ยเมือง',
+    nameTh: 'เพลงเรือชาวสวนยาง',
+    descTh: 'จังหวะสนุกสนานยามกรีดยางและเก็บผลไม้สวนปักษ์ใต้ฝั่งอ่าวไทย',
+    instrumentsTh: 'ทับ • รำมะนา • โหม่ง • ฉิ่ง',
     mood: 'market',
-    tempoMs: 365,
-    notes: [3, 4, 6, 7, 6, 4, 3, 1, 0, 1, 3, 4, 6, 4, 3, 0],
+    tempoMs: 255,
+    notes: [2, 4, 5, 7, 5, 4, 2, 1, 0, 1, 2, 4, 5, 4, 2, 0],
   },
 ];
 
@@ -133,11 +133,11 @@ class LannaAudioEngine {
 
   public muted = false;
   public musicEnabled = true;
-  public mood: LannaMood = 'serene';
+  public mood: LannaMood = 'festive';
   public currentTrackId: LannaTrackId = 'long_mae_ping';
   public weather: WeatherType = 'clear';
   public ghostDanger = 0; // 0..1
-  public currentTrackNameTh = 'ล่องแม่ปิง';
+  public currentTrackNameTh = 'ล่องเรืออันดามัน (ชาวเลแดดจ้า)';
 
   private ensureContext() {
     if (this.ctx) {
@@ -150,7 +150,7 @@ class LannaAudioEngine {
     if (!AudioCtx) return null;
     this.ctx = new AudioCtx();
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.35;
+    this.masterGain.gain.value = this.muted ? 0 : 0.52;
     this.masterGain.connect(this.ctx.destination);
 
     // Setup continuous filtered rain bed (quiet unless raining)
@@ -193,7 +193,7 @@ class LannaAudioEngine {
   public setMuted(muted: boolean) {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.35, this.ctx.currentTime, 0.05);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.52, this.ctx.currentTime, 0.05);
     }
   }
 
@@ -229,7 +229,7 @@ class LannaAudioEngine {
     const tr = LANNA_TRACKS.find((t) => t.id === this.currentTrackId) ?? LANNA_TRACKS[0];
     const baseMs = tr.tempoMs;
     const dangerSpeed = 1 - this.ghostDanger * 0.35;
-    const interval = Math.max(200, Math.round(baseMs * dangerSpeed));
+    const interval = Math.max(165, Math.round(baseMs * dangerSpeed));
 
     this.seqTimer = window.setTimeout(() => {
       if (this.musicEnabled && !this.muted && this.ctx && this.ctx.state === 'running') {

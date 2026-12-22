@@ -242,6 +242,35 @@ export function buildHeldItemMesh(kind: HeldItemVisual): THREE.Group | null {
     return g;
   }
 
+  if (kind === 'flowers') {
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+    const wrapMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.65 });
+    const wrap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.24, 10), wrapMat);
+    wrap.rotation.x = Math.PI;
+    wrap.position.set(0, -0.02, 0);
+    g.add(wrap);
+    const blossomCols = [0xf472b6, 0xa78bfa, 0xfbbf24, 0xfb7185, 0xfde047];
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), stemMat);
+      stem.position.set(Math.cos(ang) * 0.05, 0.1, Math.sin(ang) * 0.05);
+      const petal = new THREE.Mesh(
+        new THREE.SphereGeometry(0.068, 8, 8),
+        new THREE.MeshStandardMaterial({ color: blossomCols[i], roughness: 0.45 }),
+      );
+      petal.position.set(Math.cos(ang) * 0.08, 0.21 + (i % 2) * 0.04, Math.sin(ang) * 0.08);
+      g.add(stem, petal);
+    }
+    const center = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.45 }),
+    );
+    center.position.set(0, 0.24, 0);
+    g.add(center);
+    g.position.set(-0.08, 0.04, 0.22);
+    return g;
+  }
+
   // money_tree
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.14, 10), goldMat);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.45, 8), woodMat);
@@ -409,17 +438,18 @@ export function buildChubbyCharacter(
   smile.position.set(0, -0.04, 0.33);
   headGroup.add(smile);
 
-  // Hair variations
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.38, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-  hairCap.position.y = 0.03;
+  // Hair variations — lifted & face-framing so eyes stay completely unobstructed!
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.375, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat);
+  hairCap.position.y = 0.08;
   headGroup.add(hairCap);
 
   if (wardrobe.hairStyleId.includes('messy')) {
     const bun = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), hairMat);
-    bun.position.set(0, 0.43, -0.04);
-    [-0.22, 0.22].forEach((sx) => {
-      const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.18, 4, 8), hairMat);
-      strand.position.set(sx, 0.02, 0.22);
+    bun.position.set(0, 0.44, -0.06);
+    [-0.29, 0.29].forEach((sx) => {
+      const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 4, 8), hairMat);
+      strand.position.set(sx, 0.0, 0.16);
+      strand.rotation.z = sx > 0 ? -0.14 : 0.14;
       headGroup.add(strand);
     });
     headGroup.add(bun);
@@ -630,6 +660,81 @@ export function animateSeatedRig(rig: ChubbyRig, time: number) {
   rig.leftArm.rotation.x = -0.78;
   rig.rightArm.rotation.x = -0.78;
   rig.headGroup.rotation.y = Math.sin(time * 0.9) * 0.06;
+}
+
+export function animateDanceRig(rig: ChubbyRig, time: number) {
+  const beat = time * 6.5;
+  rig.bodyGroup.position.y = Math.abs(Math.sin(beat)) * 0.14;
+  rig.bodyGroup.rotation.z = Math.sin(beat * 0.5) * 0.16;
+  rig.bodyGroup.rotation.x = Math.sin(beat) * 0.08;
+  rig.leftArm.rotation.x = -2.2 + Math.sin(beat) * 0.65;
+  rig.rightArm.rotation.x = -2.2 - Math.sin(beat) * 0.65;
+  rig.leftArm.rotation.z = -0.35 + Math.cos(beat) * 0.28;
+  rig.rightArm.rotation.z = 0.35 - Math.cos(beat) * 0.28;
+  rig.leftLeg.rotation.x = Math.sin(beat * 0.5) * 0.32;
+  rig.rightLeg.rotation.x = -Math.sin(beat * 0.5) * 0.32;
+  rig.headGroup.rotation.z = Math.sin(beat * 0.5) * 0.12;
+  rig.headGroup.rotation.y = Math.sin(beat * 0.25) * 0.2;
+}
+
+export function animateCrouchRig(rig: ChubbyRig, walkDist: number, speed: number) {
+  rig.bodyGroup.position.y = -0.26;
+  rig.bodyGroup.rotation.x = 0.32;
+  rig.bodyGroup.rotation.z = 0;
+  const move = speed > 0.2 ? Math.sin(walkDist * 4.2) * 0.38 : 0;
+  rig.leftLeg.rotation.x = -0.65 + move;
+  rig.rightLeg.rotation.x = -0.65 - move;
+  rig.leftArm.rotation.x = -0.35 - move * 0.5;
+  rig.rightArm.rotation.x = -0.35 + move * 0.5;
+  rig.leftArm.rotation.z = 0;
+  rig.rightArm.rotation.z = 0;
+  rig.headGroup.rotation.z = 0;
+}
+
+export function animateJumpRig(rig: ChubbyRig, velY: number) {
+  rig.bodyGroup.position.y = 0.04;
+  rig.bodyGroup.rotation.x = THREE.MathUtils.clamp(-velY * 0.03, -0.18, 0.18);
+  rig.bodyGroup.rotation.z = 0;
+  rig.leftArm.rotation.x = -1.65;
+  rig.rightArm.rotation.x = -1.65;
+  rig.leftLeg.rotation.x = velY > 0 ? -0.45 : 0.25;
+  rig.rightLeg.rotation.x = velY > 0 ? 0.35 : -0.35;
+}
+
+export function animatePickFlowerRig(rig: ChubbyRig, progress01: number) {
+  const bend = Math.sin(Math.min(1, Math.max(0, progress01)) * Math.PI);
+  rig.bodyGroup.position.y = -bend * 0.28;
+  rig.bodyGroup.rotation.x = bend * 0.55;
+  rig.rightArm.rotation.x = -bend * 1.4;
+  rig.leftArm.rotation.x = -bend * 0.4;
+}
+
+export function animateStumbleRig(rig: ChubbyRig, progress01: number) {
+  const tilt = Math.sin(Math.min(1, Math.max(0, progress01)) * Math.PI);
+  rig.bodyGroup.position.y = -tilt * 0.24;
+  rig.bodyGroup.rotation.x = tilt * 0.65;
+  rig.bodyGroup.rotation.z = Math.sin(progress01 * Math.PI * 3) * 0.25 * tilt;
+  rig.leftArm.rotation.x = -1.2 * tilt;
+  rig.rightArm.rotation.x = -1.2 * tilt;
+}
+
+/** Build a glowing ring positioned above an avatar when actively speaking on mic. */
+export function buildSpeakingRingMesh(): THREE.Group {
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.52, 24),
+    new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }),
+  );
+  outer.rotation.x = -Math.PI / 2;
+  const inner = new THREE.Mesh(
+    new THREE.RingGeometry(0.24, 0.34, 24),
+    new THREE.MeshBasicMaterial({ color: 0xa7f3d0, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false }),
+  );
+  inner.rotation.x = -Math.PI / 2;
+  g.add(outer, inner);
+  g.position.set(0, 2.38, 0);
+  g.visible = false;
+  return g;
 }
 
 /** Attach authentic bronze & crimson Lanna Warrior armor to a character rig */

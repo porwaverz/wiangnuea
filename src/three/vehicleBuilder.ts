@@ -53,116 +53,256 @@ export function buildVehicleRig(vehicleId: VehicleId, isSoftwareGl: boolean): Ve
   let headlightZ = 1.6;
   let headlightSpanX = 0.58;
 
-  if (vehicleId === 'scooter') {
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.25 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 });
-    makeWheel(0, 0.28, 0.72, 0.28, 0.12);
-    makeWheel(0, 0.28, -0.72, 0.28, 0.12);
+  const createLogoTex = (bgHex: string, fgHex: string, label: string) => {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 96;
+    const ctx = cv.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = fgHex;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, cv.width - 12, cv.height - 12);
+      ctx.fillStyle = fgHex;
+      ctx.font = 'bold 28px "Mali", "Pridi", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 128, 38);
+      ctx.font = 'bold 17px "Mali", "Pridi", sans-serif';
+      ctx.fillText('ชาวเลปักษ์ใต้', 128, 68);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
 
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 1.35), bodyMat);
-    frame.position.set(0, 0.52, -0.05);
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.65, 0.26), whiteMat);
-    shield.position.set(0, 0.72, 0.55);
+  if (vehicleId === 'scooter') {
+    // รถซาเล้งพ่วงข้างชาวเล (Saleng Sidecar) with striped canopy & cargo bed
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.25 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.6 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 });
+    makeWheel(-0.35, 0.28, 0.72, 0.28, 0.12);
+    makeWheel(-0.35, 0.28, -0.72, 0.28, 0.12);
+    makeWheel(0.88, 0.28, -0.1, 0.28, 0.14);
+
+    const bikeFrame = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 1.38), bodyMat);
+    bikeFrame.position.set(-0.35, 0.52, -0.05);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.65, 0.24), whiteMat);
+    shield.position.set(-0.35, 0.72, 0.55);
     shield.rotation.x = -0.22;
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.72), tireMat);
-    seat.position.set(0, 0.74, -0.2);
+    seat.position.set(-0.35, 0.74, -0.2);
     const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.68, 8), chromeMat);
     handleBar.rotation.z = Math.PI / 2;
-    handleBar.position.set(0, 1.06, 0.45);
-    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.24), chromeMat);
-    basket.position.set(0, 0.74, 0.76);
+    handleBar.position.set(-0.35, 1.06, 0.45);
+    // Sidecar tray & canopy
+    const sideDeck = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.14, 1.48), frameMat);
+    sideDeck.position.set(0.45, 0.42, -0.06);
+    const sideWallL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 1.44), bodyMat);
+    sideWallL.position.set(0.86, 0.62, -0.06);
+    const sideFront = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.36, 0.08), bodyMat);
+    sideFront.position.set(0.45, 0.62, 0.64);
+    const logoTex = createLogoTex('#0369a1', '#fde047', 'ซาเล้งชายเล');
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.32), new THREE.MeshBasicMaterial({ map: logoTex }));
+    decal.rotation.y = Math.PI / 2;
+    decal.position.set(0.91, 0.62, -0.06);
+    const pole1 = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.05, 6), chromeMat);
+    pole1.position.set(0.06, 1.04, 0.56);
+    const pole2 = pole1.clone();
+    pole2.position.set(0.82, 1.04, 0.56);
+    const pole3 = pole1.clone();
+    pole3.position.set(0.06, 1.04, -0.66);
+    const pole4 = pole1.clone();
+    pole4.position.set(0.82, 1.04, -0.66);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 1.46), canopyMat);
+    canopy.position.set(0.44, 1.58, -0.06);
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.08), headlightMat);
-    lamp.position.set(0, 1.0, 0.58);
-    root.add(frame, shield, seat, handleBar, basket, lamp);
+    lamp.position.set(-0.35, 1.0, 0.58);
+    root.add(bikeFrame, shield, seat, handleBar, sideDeck, sideWallL, sideFront, decal, pole1, pole2, pole3, pole4, canopy, lamp);
     seatOffsetY = 0.72;
     headlightY = 1.0;
     headlightZ = 0.65;
-    headlightSpanX = 0.08;
+    headlightSpanX = 0.28;
   } else if (vehicleId === 'pickup') {
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.32, metalness: 0.35 });
-    const bedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+    // รถกระบะยกสูงขนยาง-ผลไม้ (Coastal Pickup Truck)
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.3, metalness: 0.38 });
+    const bedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 });
+    const durianMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.85 });
     [
-      [-0.86, 0.38, 1.25],
-      [0.86, 0.38, 1.25],
-      [-0.86, 0.38, -1.25],
-      [0.86, 0.38, -1.25],
-    ].forEach(([wx, wy, wz]) => makeWheel(wx, wy, wz, 0.38, 0.26));
+      [-0.86, 0.4, 1.25],
+      [0.86, 0.4, 1.25],
+      [-0.86, 0.4, -1.25],
+      [0.86, 0.4, -1.25],
+    ].forEach(([wx, wy, wz]) => makeWheel(wx, wy, wz, 0.4, 0.28));
 
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.64, 3.8), bodyMat);
-    chassis.position.set(0, 0.68, 0);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.72, 1.55), bodyMat);
-    cabin.position.set(0, 1.32, 0.25);
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.56, 1.42), glassMat);
-    windshield.position.set(0, 1.32, 0.28);
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.36, 1.45), bedMat);
-    bed.position.set(0, 0.92, -1.12);
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.2, 0.22), chromeMat);
-    bumper.position.set(0, 0.45, 1.9);
-    root.add(chassis, cabin, windshield, bed, bumper);
-    seatOffsetY = 0.92;
-    headlightY = 0.78;
-    headlightZ = 1.92;
-    headlightSpanX = 0.62;
-  } else if (vehicleId === 'sedan' || vehicleId === 'benz') {
-    const isBenz = vehicleId === 'benz';
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: isBenz ? 0x111827 : 0x64748b,
-      roughness: isBenz ? 0.18 : 0.3,
-      metalness: isBenz ? 0.75 : 0.45,
-    });
-    [
-      [-0.82, 0.33, 1.18],
-      [0.82, 0.33, 1.18],
-      [-0.82, 0.33, -1.18],
-      [0.82, 0.33, -1.18],
-    ].forEach(([wx, wy, wz]) => makeWheel(wx, wy, wz, 0.33, 0.22));
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.56, 3.65), bodyMat);
-    body.position.set(0, 0.58, 0);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 1.85), bodyMat);
-    cabin.position.set(0, 1.12, -0.1);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.46, 1.62), glassMat);
-    glass.position.set(0, 1.12, -0.06);
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.28, 0.08), chromeMat);
-    grille.position.set(0, 0.58, 1.84);
-    root.add(body, cabin, glass, grille);
-    if (isBenz) {
-      const emblem = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 6, 14), chromeMat);
-      emblem.position.set(0, 0.92, 1.78);
-      root.add(emblem);
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.68, 3.85), bodyMat);
+    chassis.position.set(0, 0.72, 0);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.74, 1.55), bodyMat);
+    cabin.position.set(0, 1.38, 0.25);
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.56, 1.42), glassMat);
+    windshield.position.set(0, 1.38, 0.28);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.38, 1.46), bedMat);
+    bed.position.set(0, 0.98, -1.12);
+    // Durian/coconut cargo in the pickup bed
+    for (let i = 0; i < 3; i++) {
+      const fruit = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), durianMat);
+      fruit.position.set(-0.42 + i * 0.42, 1.24, -1.15);
+      root.add(fruit);
     }
-    seatOffsetY = 0.62;
-    headlightY = 0.62;
-    headlightZ = 1.85;
-    headlightSpanX = 0.6;
-  } else {
-    // Ferrari Supercar
-    const ferrariRed = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.14, metalness: 0.55 });
-    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.3 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.85 });
-    [
-      [-0.88, 0.32, 1.25],
-      [0.88, 0.32, 1.25],
-      [-0.88, 0.34, -1.25],
-      [0.88, 0.34, -1.25],
-    ].forEach(([wx, wy, wz]) => makeWheel(wx, wy, wz, 0.33, 0.28));
+    const logoTex = createLogoTex('#0c4a6e', '#2dd4bf', 'กระบะสวนใต้');
+    const decalL = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.38), new THREE.MeshBasicMaterial({ map: logoTex }));
+    decalL.rotation.y = Math.PI / 2;
+    decalL.position.set(0.91, 0.76, 0.2);
+    const decalR = decalL.clone();
+    decalR.rotation.y = -Math.PI / 2;
+    decalR.position.set(-0.91, 0.76, 0.2);
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.22, 0.24), chromeMat);
+    bumper.position.set(0, 0.48, 1.94);
+    root.add(chassis, cabin, windshield, bed, decalL, decalR, bumper);
+    seatOffsetY = 0.96;
+    headlightY = 0.82;
+    headlightZ = 1.96;
+    headlightSpanX = 0.62;
+  } else if (vehicleId === 'sedan') {
+    // เรือหางยาวชาวเล (Authentic Thai Long-Tail Boat)
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65, metalness: 0.08 });
+    const trimTeal = new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.42 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0xd9a760, roughness: 0.78 });
+    const ribbonColors = [0xef4444, 0xfacc15, 0x22c55e, 0x3b82f6, 0xec4899];
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.42, 3.85), ferrariRed);
-    body.position.set(0, 0.46, 0);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.26, 0.8), ferrariRed);
-    nose.position.set(0, 0.4, 1.9);
-    nose.rotation.x = 0.16;
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.44, 1.75), glassMat);
-    canopy.position.set(0, 0.86, -0.15);
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.08, 0.34), carbonMat);
-    spoiler.position.set(0, 0.95, -1.78);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 3.6), goldMat);
-    stripe.position.set(0, 0.68, 0.1);
-    root.add(body, nose, canopy, spoiler, stripe);
-    seatOffsetY = 0.52;
-    headlightY = 0.52;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.48, 4.15), hullMat);
+    hull.position.set(0, 0.28, -0.08);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 4.18), trimTeal);
+    stripe.position.set(0, 0.44, -0.08);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.1, 3.6), deckMat);
+    deck.position.set(0, 0.48, -0.1);
+    // Iconic upward curved prow (หัวโขนเรือหางยาว)
+    const prow = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.65, 6), hullMat);
+    prow.rotation.x = Math.PI * 0.34;
+    prow.position.set(0, 0.74, 2.28);
+    const prowTip = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.95, 8), trimTeal);
+    prowTip.rotation.x = 0.26;
+    prowTip.position.set(0, 1.46, 2.86);
+    // 7-color Thai boat ribbons tied on prow
+    ribbonColors.forEach((col, idx) => {
+      const rib = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.65, 0.04),
+        new THREE.MeshBasicMaterial({ color: col }),
+      );
+      rib.position.set(-0.12 + idx * 0.06, 1.15, 2.75);
+      rib.rotation.z = (idx - 2) * 0.14;
+      root.add(rib);
+    });
+    // Rear long-tail engine shaft & spinning prop
+    const engineBlock = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.42), chromeMat);
+    engineBlock.position.set(0, 0.78, -1.96);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.35, 8), chromeMat);
+    shaft.rotation.x = Math.PI * 0.42;
+    shaft.position.set(0, 0.46, -2.92);
+    const propGroup = new THREE.Group();
+    propGroup.position.set(0, 0.16, -3.96);
+    const propBlade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.04), chromeMat);
+    propGroup.add(propBlade);
+    root.add(propGroup);
+    wheels.push(propGroup);
+
+    const logoTex = createLogoTex('#0f766e', '#fef08a', 'เรือหางยาวอันดามัน');
+    const decalL = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.32), new THREE.MeshBasicMaterial({ map: logoTex }));
+    decalL.rotation.y = Math.PI / 2;
+    decalL.position.set(0.71, 0.34, 0.1);
+    const decalR = decalL.clone();
+    decalR.rotation.y = -Math.PI / 2;
+    decalR.position.set(-0.71, 0.34, 0.1);
+
+    root.add(hull, stripe, deck, prow, prowTip, engineBlock, shaft, decalL, decalR);
+    seatOffsetY = 0.62;
+    headlightY = 0.78;
     headlightZ = 2.05;
-    headlightSpanX = 0.65;
+    headlightSpanX = 0.44;
+  } else if (vehicleId === 'benz') {
+    // เรือสปีดโบ๊ทอันดามัน (Andaman Fiberglass Speedboat)
+    const whiteHull = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.25 });
+    const tealAccent = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.45 });
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.56, 4.1), whiteHull);
+    hull.position.set(0, 0.36, -0.08);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.0, 1.35, 4), whiteHull);
+    nose.rotation.x = Math.PI / 2;
+    nose.rotation.y = Math.PI / 4;
+    nose.scale.set(1.32, 0.5, 1.0);
+    nose.position.set(0, 0.36, 2.38);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.14, 4.12), tealAccent);
+    stripe.position.set(0, 0.54, -0.08);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.48, 1.25), glassMat);
+    canopy.position.set(0, 0.88, 0.55);
+    canopy.rotation.x = -0.22;
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.055, 6, 16, Math.PI), chromeMat);
+    arch.position.set(0, 0.66, -0.92);
+    // Twin outboard motors
+    [-0.45, 0.45].forEach((ox) => {
+      const motor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, 0.34), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.6 }));
+      motor.position.set(ox, 0.52, -2.22);
+      root.add(motor);
+      const pg = new THREE.Group();
+      pg.position.set(ox, 0.22, -2.35);
+      pg.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.04), chromeMat));
+      root.add(pg);
+      wheels.push(pg);
+    });
+    const logoTex = createLogoTex('#0284c7', '#ffffff', 'สปีดโบ๊ทอันดามัน');
+    const decalL = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.34), new THREE.MeshBasicMaterial({ map: logoTex }));
+    decalL.rotation.y = Math.PI / 2;
+    decalL.position.set(0.96, 0.4, 0.1);
+    const decalR = decalL.clone();
+    decalR.rotation.y = -Math.PI / 2;
+    decalR.position.set(-0.96, 0.4, 0.1);
+    root.add(hull, nose, stripe, canopy, arch, decalL, decalR);
+    seatOffsetY = 0.68;
+    headlightY = 0.72;
+    headlightZ = 2.0;
+    headlightSpanX = 0.62;
+  } else {
+    // สปีดโบ๊ทซุปเปอร์จีที (Super GT Racing Speedboat)
+    const gtRed = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.14, metalness: 0.55 });
+    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.45 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.18, metalness: 0.85 });
+
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.5, 4.35), gtRed);
+    hull.position.set(0, 0.36, -0.05);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.06, 1.55, 4), gtRed);
+    nose.rotation.x = Math.PI / 2;
+    nose.rotation.y = Math.PI / 4;
+    nose.scale.set(1.3, 0.46, 1.0);
+    nose.position.set(0, 0.34, 2.55);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 4.2), goldMat);
+    stripe.position.set(0, 0.63, 0.15);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.42, 1.65), glassMat);
+    canopy.position.set(0, 0.84, 0.15);
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 0.36), carbonMat);
+    spoiler.position.set(0, 1.02, -1.85);
+    [-0.5, 0.5].forEach((ox) => {
+      const motor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.66, 0.38), carbonMat);
+      motor.position.set(ox, 0.54, -2.32);
+      root.add(motor);
+      const pg = new THREE.Group();
+      pg.position.set(ox, 0.22, -2.46);
+      pg.add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.04), goldMat));
+      root.add(pg);
+      wheels.push(pg);
+    });
+    const logoTex = createLogoTex('#991b1b', '#fde047', 'GT อันดามัน');
+    const decalL = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.34), new THREE.MeshBasicMaterial({ map: logoTex }));
+    decalL.rotation.y = Math.PI / 2;
+    decalL.position.set(0.99, 0.42, 0.1);
+    const decalR = decalL.clone();
+    decalR.rotation.y = -Math.PI / 2;
+    decalR.position.set(-0.99, 0.42, 0.1);
+    root.add(hull, nose, stripe, canopy, spoiler, decalL, decalR);
+    seatOffsetY = 0.62;
+    headlightY = 0.64;
+    headlightZ = 2.25;
+    headlightSpanX = 0.68;
   }
 
   // Headlight bulbs & Taillights
